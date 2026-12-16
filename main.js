@@ -1,0 +1,117 @@
+/* Routing, event wiring and the live POS feed. */
+let VIEW='store';
+const cartSheet=Sheet($('#drawer'),{axis:'x',scrim:$('#ov')});
+const odSheet=Sheet($('#odet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{ODET=null;CONFIRM=''}});
+const cdSheet=Sheet($('#cdet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{CDET=null}});
+asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;renderApp()}});
+
+A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
+A.closeCart=()=>cartSheet.hide();
+A.closeModal=()=>closeModal();
+A.clearQ=()=>{F.q='';$('#q').value=''};
+A.fmode=el=>{S.fmode=el.dataset.m;if(CO)CO.method=S.fmode;save();refresh()};
+
+function refresh(){
+  if(VIEW==='store')renderPage();else if(VIEW==='app')renderApp();else renderAdmin();
+  renderHeader();
+}
+function keepFocus(id,fn){const el=document.getElementById(id),pos=el&&el.selectionStart;fn();const n=document.getElementById(id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(pos,pos)}catch(e){}}}
+
+/* ---------- routing ---------- */
+let lastPage='';
+function route(){
+  const h=(location.hash.slice(1)||'home');
+  const prevView=VIEW;
+  if(h==='app')VIEW='app';else if(h.startsWith('admin'))VIEW='admin';else VIEW='store';
+  $$('.view').forEach(v=>v.hidden=v.id!=='v-'+VIEW);
+  $$('.views a').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW));
+  $('#chrome').hidden=VIEW!=='store';$('#fmodeBar').hidden=VIEW==='admin';$('#utilTxt').hidden=VIEW!=='store';
+  if(VIEW!=='store'&&cartSheet.open)cartSheet.hide();
+  if(VIEW!=='admin'){if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide()}
+  if(VIEW==='store'){
+    if(h.startsWith('shop')&&h!==lastPage){setShopFromRoute(h);if(h!=='shop'){F.q='';$('#q').value=''}}
+    if(h.startsWith('p-')&&h!==lastPage)PQ=1;
+    PAGE=['home','checkout','account','weekly-ad'].includes(h)||/^(shop|p-\d+|order-\d+)/.test(h)?h:'home';
+    renderPage();
+  }else if(VIEW==='app')renderApp();
+  else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
+  if(h!==lastPage||prevView!==VIEW)window.scrollTo(0,0);
+  lastPage=h;$('#sugg').hidden=true;
+  if(VIEW!=='admin'&&!S.ageOk)ageGate();
+}
+function ageGate(){
+  openModal(`<div style="text-align:center;padding:6px" data-locked="1"><svg width="58" height="58" viewBox="0 0 34 34" style="margin:0 auto 14px" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5C3311"/><rect x="14" y="5" width="6" height="7" rx="1.5" fill="#D1A450"/><path d="M13 12h8l3 5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 10 28V17z" fill="#FFF5E1"/><rect x="12" y="18" width="10" height="6" rx="1" fill="#D1A450"/></svg><h2 style="font-size:28px;margin-bottom:8px">Welcome to Beer &amp; Liquor Store</h2><p class="muted" style="margin:0 0 20px">You must be of legal drinking age to enter. Are you 21 or older?</p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="ageNo">No, I'm not</button><button class="btn gold" data-act="ageYes">Yes, I'm 21+</button></div><p class="err" id="ageErr" style="margin-top:14px"></p><p class="tiny muted" style="margin:10px 0 0">We'll also check your ID at pickup or delivery.</p></div>`,440);
+}
+A.ageYes=()=>{S.ageOk=true;save();closeModal()};
+A.ageNo=()=>{$('#ageErr').textContent='Sorry, you need to be 21 or older to shop with us. Come back soon!'};
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');
+  if(!e.target.closest('.search'))$('#sugg').hidden=true;
+  if(e.target===$('#ov'))return A.closeCart();
+  if(e.target===$('#ov2')){if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();return}
+  if(e.target===$('#modal')&&!$('#mbox [data-locked]'))return closeModal();
+  if(!el)return;
+  const f=A[el.dataset.act];if(!f)return;
+  if(el.tagName==='A'&&el.getAttribute('href')==='#')e.preventDefault();
+  if(el.tagName==='TR'&&e.target.closest('button,input,a')&&e.target.closest('[data-act]')!==el)return;
+  f(el,e);
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='fIn'||f.id==='fUp')authSubmit(f);else adminSubmit(f);
+});
+document.addEventListener('input',e=>{
+  const t=e.target,id=t.id;
+  if(id==='q'){searchSugg();return}
+  if(id==='aq'){AQ=t.value;const q=AQ.toLowerCase();$('#agrid').innerHTML=shown().filter(p=>(ACAT==='All'||p.cat===ACAT)&&(!q||(p.brand+' '+p.name+' '+p.cat).toLowerCase().includes(q))).map(mini).join('')||'<p class="muted">No matches.</p>';return}
+  if(id==='oq'){OQ=t.value;keepFocus('oq',renderAdmin);return}
+  if(id==='iq'){IQ=t.value;keepFocus('iq',renderAdmin);return}
+  if(id==='cq'){CQ=t.value;keepFocus('cq',renderAdmin);return}
+  if(id==='cNum'){const d=t.value.replace(/\D/g,'').slice(0,16);t.value=d.replace(/(.{4})/g,'$1 ').trim();CO.card=t.value;return}
+  if(id==='cExp'){let d=t.value.replace(/\D/g,'').slice(0,4);t.value=d.length>2?d.slice(0,2)+' / '+d.slice(2):d;CO.exp=t.value;return}
+  if(id==='coZip'){t.value=t.value.replace(/\D/g,'').slice(0,5);if(t.value.length===5||t.value.length===4){readCO();keepFocus('coZip',renderPage)}return}
+  if(t.dataset.ed!==undefined||t.dataset.edtag!==undefined){readEditor();$('#edPv').innerHTML=bottle(EDIT,280)}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,id=t.id,d=t.dataset;
+  if(d.f){
+    if(d.f==='cat'){F.cats=t.checked?[...new Set([...F.cats,t.value])]:F.cats.filter(c=>c!==t.value);F.title=''}
+    else if(d.f==='price')F.price=t.value;else if(d.f==='sort')F.sort=t.value;else F[d.f]=t.checked;
+    renderGrid();return;
+  }
+  if(id==='coPts'){readCO();CO.usePts=t.checked;renderPage();return}
+  if(id==='coCurb'){CO.curbside=t.checked;return}
+  if(id==='coState'){readCO();renderPage();return}
+  if(id==='aPts'){ACO.usePts=t.checked;renderSheet();return}
+  if(id==='icat'){ICAT=t.value;renderAdmin();return}
+  if(id==='ilow'){ILOW=t.checked;renderAdmin();return}
+  if(d.inv){const p=prod(d.id),k=d.inv;const v=k==='price'?Math.max(0,r2(+t.value||0)):Math.max(0,Math.round(+t.value||0));if(k==='stock'&&v!==p.stock)S.feed.unshift({t:now(),txt:'Stock count: '+p.brand+' '+p.name+' set to '+v});p[k]=v;save();refresh();return}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(!$('#modal').hidden&&!$('#mbox [data-locked]'))return closeModal();
+    if(cartSheet.open)return cartSheet.hide();if(odSheet.open)return odSheet.hide();if(cdSheet.open)return cdSheet.hide();if(ASH)return closeSheet();
+    $('#sugg').hidden=true;
+  }
+  if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();A.searchAll()}
+});
+window.addEventListener('hashchange',route);
+window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{const n=JSON.parse(e.newValue);if(n&&n.v===3){S=n;refresh()}}catch(_){}});
+
+/* ---------- live POS feed: an in-store sale every ~20 s ---------- */
+function liveTick(){
+  const ps=S.products.filter(p=>p.stock>2);if(ps.length){const p=ps[Math.floor(Math.random()*ps.length)];p.stock--;S.feed.unshift({t:now(),txt:'In-store sale: 1 × '+p.brand+' '+p.name});S.feed=S.feed.slice(0,40)}
+  S.synced=now();save();
+  const a=document.activeElement,typing=a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName);
+  if(!typing&&$('#modal').hidden){
+    if(VIEW==='store'){if(PAGE.startsWith('shop'))renderGrid();else if(PAGE!=='checkout')renderPage();renderHeader()}
+    else if(VIEW==='app'){if(!ASH||ASH.t!=='co')renderApp()}
+    else if(!['settings','rewards','deals'].includes(AD))renderAdmin();
+  }
+}
+setInterval(liveTick,20000);
+setInterval(()=>{const s=ago(S.synced);$$('[data-sync]').forEach(e=>e.textContent=s);const d=new Date();$('#sbTime').textContent=d.getHours()%12||12;$('#sbTime').textContent+=':'+pad(d.getMinutes())},1000);
+
+route();

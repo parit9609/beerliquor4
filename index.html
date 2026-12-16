@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beer &amp; Liquor Store prototype</title>
+<meta name="claude:search" content="A clickable end-to-end prototype of an online liquor store for a beer and liquor shop in Lake Worth Beach, Florida: a customer website with illustrated bottles, live stock, filters, product pages, cart and Stripe-style checkout with pickup, delivery or shipping; a phone app with rewards points, order tracking and draggable sheets; and an admin portal for orders, inventory, deals, a points program, customers, reports and settings. Warm Champagne Gold design: cream and gold by day, deep brown with a gold glow at night, with Apple-style translucent bars. Like an e-commerce shop, a rewards app and a store back office in one.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="util"><div class="wrap">
+  <nav class="views" aria-label="Prototype views"><a href="#home" data-v="store">Website</a><a href="#app" data-v="app">Customer app</a><a href="#admin" data-v="admin">Admin portal</a></nav>
+  <span id="utilTxt" class="sm"></span>
+  <div class="fmode" id="fmodeBar" role="group" aria-label="How you'll get your order"><button data-act="fmode" data-m="pickup">Pickup</button><button data-act="fmode" data-m="delivery">Delivery</button><button data-act="fmode" data-m="shipping">Shipping</button></div>
+  <div class="ubtns"><button class="ubtn" id="modeBtn" data-act="toggleMode" data-noi18n></button><button class="ubtn" id="langBtn" data-act="toggleLang" data-noi18n lang="es">Español</button></div>
+</div></div>
+
+<div class="chrome" id="chrome">
+  <header class="hdr"><div class="wrap">
+    <a class="logo" href="#home" aria-label="Beer &amp; Liquor Store home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5C3311"/><rect x="14" y="5" width="6" height="7" rx="1.5" fill="#D1A450"/><path d="M13 12h8l3 5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 10 28V17z" fill="#FFF5E1"/><rect x="12" y="18" width="10" height="6" rx="1" fill="#D1A450"/></svg><span>Beer &amp; Liquor Store<small>LAKE WORTH · HYPOLUXO ROAD</small></span></a>
+    <div class="search"><span style="position:absolute;left:14px;top:14px;color:#6e6366" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><input id="q" type="search" placeholder="Search bourbon, rosé, IPA, tequila…" aria-label="Search products" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
+    <div class="hact"><a class="hbtn" href="#account" id="ptsChip"></a><a class="hbtn" href="#account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span class="lbl" id="acctLbl">Sign in</span></a><button class="hbtn" data-act="openCart" aria-label="Open cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg><span class="lbl">Cart</span><span class="n" id="cartN">0</span></button></div>
+  </div></header>
+  <nav class="catnav" aria-label="Categories"><div class="wrap"><a href="#shop" data-act="clearQ">Shop all</a><a href="#shop-wine">Wine</a><a href="#shop-whiskey">Whiskey</a><a href="#shop-tequila">Tequila</a><a href="#shop-vodka">Vodka</a><a href="#shop-gin">Gin</a><a href="#shop-rum">Rum</a><a href="#shop-liqueur">Liqueur</a><a href="#shop-beer">Beer</a><a href="#shop-seltzer">Seltzer</a><a href="#weekly-ad" class="deal">Weekly ad</a><a href="#shop-deals" class="deal">Deals</a><a href="#shop-bonus" class="deal">Bonus points</a><a href="#shop-staff">Staff picks</a></div></nav>
+</div>
+
+<main id="v-store" class="view">
+  <div id="spage"></div>
+  <footer class="foot"><div class="wrap"><div class="cols">
+    <div><h4>Beer &amp; Liquor Store</h4><p style="margin:0">4622 Hypoluxo Road<br>Lake Worth Beach, FL 33463<br>In Hypoluxo Village Shoppes</p><p class="tiny" style="opacity:.8">Products, prices, phone and hours shown are samples.</p></div>
+    <div><h4>Shop</h4><a href="#shop-wine">Wine</a><a href="#shop-spirits">Spirits</a><a href="#shop-beer-seltzer">Beer and seltzer</a><a href="#shop-deals">Deals</a><a href="#weekly-ad">Weekly ad</a></div>
+    <div><h4>Ordering</h4><a href="#shop">Pickup in 30 minutes</a><a href="#shop">Local delivery</a><a href="#shop">Shipping</a><a href="#account">Track an order</a></div>
+    <div><h4>Rewards</h4><a href="#account">My points</a><a href="#app">Get the app</a><a href="#account">Join free</a></div>
+  </div><div class="legal"><span>You must be 21 or older to purchase. A valid photo ID is required at pickup and delivery. Please drink responsibly.</span><span>Payments by Stripe (simulated)</span></div></div></footer>
+</main>
+
+<main id="v-app" class="view" hidden>
+  <section class="appwrap"><div class="wrap appgrid">
+    <div class="appinfo"><h1>The Beer &amp; Liquor Store app</h1><p>Same live shelf, cart, checkout and points as the website, built for quick orders on the go.</p>
+      <ul><li><b>1</b><span><b>Shop</b> the live shelf and tap any bottle for details. Drag a sheet down or flick it away to close.</span></li><li><b>2</b><span><b>Check out</b> with a saved card or Apple Pay, for pickup, delivery or shipping.</span></li><li><b>3</b><span><b>Track</b> each order from placed to ready, out for delivery or shipped.</span></li><li><b>4</b><span><b>Rewards</b> shows your points, tier and a barcode to scan at the register.</span></li></ul>
+      <p class="sm" style="color:var(--mute)">Try it: place an order here, then open the Admin portal, pick it, check ID and complete it. The points show up in the app.</p></div>
+    <div class="phone"><div class="screen" id="screen">
+      <div class="sbar"><span id="sbTime">9:41</span><span aria-hidden="true">5G ▮▮▮ ▭</span></div>
+      <div id="aview" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+      <div id="abarSlot"></div>
+      <nav class="atabs" id="atabs" aria-label="App tabs">
+        <button data-act="aTab" data-at="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+        <button data-act="aTab" data-at="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2h4v5l2 3v12H8V10l2-3z"/></svg>Shop</button>
+        <button data-act="aTab" data-at="orders"><span id="atabN"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Orders</button>
+        <button data-act="aTab" data-at="rewards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="6"/><path d="M8.5 14l-1.5 7 5-3 5 3-1.5-7"/></svg>Rewards</button>
+        <button data-act="aTab" data-at="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Account</button>
+      </nav>
+      <div class="sheet" id="asheet" hidden></div>
+    </div></div>
+  </div></section>
+</main>
+
+<main id="v-admin" class="view" hidden>
+  <div class="adm"><nav class="side" id="side" aria-label="Admin sections"></nav><section class="amain" id="amain"></section></div>
+</main>
+
+<div id="ov" class="ov" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Cart">
+  <div class="dh"><h2 style="font-size:24px">Your cart</h2><button class="x" id="closeCart" data-act="closeCart" aria-label="Close cart">×</button></div>
+  <div class="db" id="cartBody"></div><div class="df" id="cartFoot"></div>
+</aside>
+<div id="ov2" class="ov" hidden></div>
+<aside id="odet" class="odet" hidden aria-label="Order details"></aside>
+<aside id="cdet" class="odet" hidden aria-label="Customer details"></aside>
+<div id="modal" class="modal" hidden><div class="mbox" id="mbox" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script src="js/data.js"></script>
+<script src="js/bottle.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/mobile.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/main.js"></script>
+<script src="js/i18n.js"></script>
+</body>
+</html>
