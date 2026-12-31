@@ -1,8 +1,12 @@
 /* Routing, event wiring and the live POS feed. */
 let VIEW='store';
 const cartSheet=Sheet($('#drawer'),{axis:'x',scrim:$('#ov')});
-const odSheet=Sheet($('#odet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{ODET=null;CONFIRM=''}});
-const cdSheet=Sheet($('#cdet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{CDET=null}});
+const odSheet=Sheet($('#odet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{ODET=null;CONFIRM='';drawerBack()}});
+const cdSheet=Sheet($('#cdet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{CDET=null;drawerBack()}});
+/* while an order or customer is open the page behind is out of reach, and focus goes back to where it was */
+let drawerFrom=null;
+function drawerIn(el,id){if(!odSheet.open&&!cdSheet.open)drawerFrom={act:el.dataset.act,id:el.dataset.id};$('#v-admin').inert=true;setTimeout(()=>{const x=$(id+' .x');if(x)x.focus({preventScroll:true})},30)}
+function drawerBack(){if(odSheet.open||cdSheet.open)return;$('#v-admin').inert=false;const b=drawerFrom&&($$('#amain button,#amain .omain').find(b=>b.dataset.id===drawerFrom.id&&b.offsetParent)||$('#af'));drawerFrom=null;if(b&&VIEW==='admin')b.focus({preventScroll:true})}
 asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;renderApp();sheetFocus()}});
 
 A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}$('#toast').hidden=true;cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
@@ -48,7 +52,7 @@ function route(){
     PAGE=['home','checkout','account','weekly-ad'].includes(h)||INFO[h]||/^(shop|p-\d+|order-\d+)/.test(h)?h:'home';
     renderPage();
   }else if(VIEW==='app')renderApp();
-  else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
+  else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';CONFIRM='';closeFind();if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
   if(h!==lastPage||prevView!==VIEW)window.scrollTo(0,0);
   lastPage=h;$('#sugg').hidden=true;
   if(VIEW!=='admin'&&!S.ageOk)ageGate();
@@ -74,6 +78,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#menu,[data-act=menu]')||e.target.closest('#menu a'))setMenu(false);
   if(e.target.closest('a[href="#shop"]')){A.clearQ();if(location.hash==='#shop'){setShopFromRoute('shop');renderPage()}}
   if(!e.target.closest('.fgrp'))setPan();
+  if(!e.target.closest('#afind'))closeFind();
   if(!e.target.closest('#filters,[data-act=openF]'))setF(false);
   if(e.target===$('#ov'))return A.closeCart();
   if(e.target===$('#ov2')){if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();return}
@@ -94,9 +99,7 @@ document.addEventListener('input',e=>{
   if(t.hasAttribute('aria-invalid')){t.removeAttribute('aria-invalid');t.removeAttribute('aria-describedby');const m=$('#'+id+'E');if(m)m.remove();CO.err={}}
   if(id==='q'){searchSugg();return}
   if(id==='aq'){AQ=t.value;$('#agrid').innerHTML=appGrid();return}
-  if(id==='oq'){OQ=t.value;keepFocus('oq',renderAdmin);return}
-  if(id==='iq'){IQ=t.value;keepFocus('iq',renderAdmin);return}
-  if(id==='cq'){CQ=t.value;keepFocus('cq',renderAdmin);return}
+  if(id==='af'){renderFind();return}
   if(id==='cNum'){const d=t.value.replace(/\D/g,'').slice(0,16);t.value=d.replace(/(.{4})/g,'$1 ').trim();CO.card=t.value;return}
   if(id==='cExp'){let d=t.value.replace(/\D/g,'').slice(0,4);t.value=d.length>2?d.slice(0,2)+' / '+d.slice(2):d;CO.exp=t.value;return}
   if(id==='coZip'){t.value=t.value.replace(/\D/g,'').slice(0,5);if(t.value.length===5||t.value.length===4){readCO();keepFocus('coZip',renderPage)}return}
@@ -115,8 +118,7 @@ document.addEventListener('change',e=>{
   if(id==='aCurb'){ACO.curb=t.checked;return}
   if(id==='aPts'){ACO.usePts=t.checked;renderSheet();return}
   if(id==='icat'){ICAT=t.value;renderAdmin();return}
-  if(id==='ilow'){ILOW=t.checked;renderAdmin();return}
-  if(d.inv){const p=prod(d.id),k=d.inv;const v=k==='price'?Math.max(0,r2(+t.value||0)):Math.max(0,Math.round(+t.value||0));if(k==='stock'&&v!==p.stock)S.feed.unshift({t:now(),txt:'Stock count: '+p.brand+' '+p.name+' set to '+v});p[k]=v;save();refresh();return}
+  if(d.inv){const p=prod(d.id),k=d.inv;const v=k==='price'?Math.max(0,r2(+t.value||0)):Math.max(0,Math.round(+t.value||0));if(k==='stock'&&v!==p.stock)S.feed.unshift({t:now(),txt:'Stock count: '+p.brand+' '+p.name+' set to '+v});const was=p[k];p[k]=v;save();if(v!==was)toast(p.brand+' '+p.name+': '+stockTxt(p),()=>p[k]=was);refresh();return}
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -127,6 +129,12 @@ document.addEventListener('keydown',e=>{
     if(!$('#find').hidden){setFind(false);$('#findBtn').focus()}
   }
   if(e.key==='Enter'&&e.target.matches('.co .f input')){e.preventDefault();A.coNext()}
+  if(e.target.closest('#afind')){
+    const l=[e.target.id==='af'?e.target:$('#af'),...$$('#afr:not([hidden]) button')],i=l.indexOf(e.target);
+    if(e.key==='Escape'&&!$('#afr').hidden){closeFind();$('#af').focus()}
+    else if(e.key==='Enter'&&i===0&&l[1]){e.preventDefault();l[1].click()}
+    else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&l.length>1){e.preventDefault();l[(i+(e.key==='ArrowDown'?1:l.length-1))%l.length].focus()}
+  }
   if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();A.searchAll()}
 });
 /* while a pop-up is open the page behind it is out of reach, and focus returns to where it was */

@@ -78,11 +78,11 @@ function typos(a,b){
   for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(r[j]+1,n[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=n}
   return r[b.length];
 }
-function search(q){
-  const ts=plain(q),all=shown().map(p=>({p,name:plain(p.brand+' '+p.name+' '+p.cat+' '+(LOC()==='es-US'&&tr(p.cat)||'')),more:plain(p.origin+' '+p.notes.join(' '))}));
+function search(q,from=shown()){
+  const ts=plain(q),all=from.map(p=>({p,name:plain(p.brand+' '+p.name+' '+p.cat+' '+(LOC()==='es-US'&&tr(p.cat)||'')),more:plain(p.origin+' '+p.notes.join(' '))}));
   if(!ts.length)return{list:[]};
   const near=(t,w)=>t.length>3&&w.length>2&&Math.min(typos(t,w),typos(t,w.slice(0,t.length)))<=(t.length>5?2:1);
-  const run=hit=>all.map(x=>({p:x.p,ok:ts.every(t=>x.name.some(w=>hit(t,w))||x.more.some(w=>hit(t,w))),n:ts.filter(t=>x.name.some(w=>hit(t,w))).length})).filter(x=>x.ok).sort((a,b)=>b.n-a.n).map(x=>x.p);
+  const run=hit=>all.map(x=>({p:x.p,ok:ts.every(t=>x.name.some(w=>hit(t,w))||x.more.some(w=>hit(t,w))),n:ts.filter(t=>x.name.some(w=>hit(t,w))).length,far:hit===near?ts.reduce((s,t)=>s+Math.min(...x.name.map(w=>typos(t,w))),0):0})).filter(x=>x.ok).sort((a,b)=>b.n-a.n||a.far-b.far).map(x=>x.p);
   const exact=run((t,w)=>w.startsWith(t));
   return exact.length?{list:exact}:{list:run(near),guess:true};
 }
