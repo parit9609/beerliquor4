@@ -27,6 +27,10 @@ const ES={
 'Nothing matches yet':'No hay resultados','Try fewer filters or another search.':'Prueba con menos filtros u otra búsqueda.','Clear filters':'Borrar filtros',
 // product
 'Size':'Tamaño','Alcohol':'Alcohol','From':'Origen','Live from the register':'En vivo desde la caja','already in your cart ·':'ya en tu carrito ·','View cart':'Ver carrito','sign in':'inicia sesión','to collect':'para acumularlos','About this':'Sobre esta','bottle':'botella','pack':'paquete','Tasting notes':'Notas de cata','Mix it':'Prepáralo','You might also like':'También te puede gustar','Sold out for now':'Agotado por ahora','Product not found':'Producto no encontrado','Back to shop':'Volver a la tienda','unavailable':'no disponible',
+// shop
+'Type':'Tipo','Bottles':'Botellas','Close filters':'Cerrar filtros','No exact match. These are the closest names.':'No hay resultado exacto. Estos son los nombres más parecidos.','Call the store':'Llamar a la tienda','Did you mean':'Quizás buscas','Try a kind of drink':'Prueba con un tipo de bebida',
+'We could not find that one. Check the spelling, or call the store and ask.':'No encontramos esa botella. Revisa cómo está escrita o llama a la tienda.','See all bottles':'Ver todas las botellas','No bottle fits all of these filters.':'Ninguna botella cumple todos estos filtros.',
+'for local delivery':'para entrega local','for free delivery':'para entrega gratis','for free shipping':'para envío gratis',"You've unlocked free delivery":'Tienes entrega gratis',"You've unlocked free shipping":'Tienes envío gratis','Sold out. Remove it to order.':'Agotado. Quítalo para hacer el pedido.',
 // cart
 'Your cart':'Tu carrito','Your cart is empty':'Tu carrito está vacío',"Let's fix that.":'Vamos a arreglarlo.','Start shopping':'Empezar a comprar','Empty cart':'Vaciar carrito','Deal savings':'Ahorro en ofertas','Subtotal':'Subtotal','for free':'para envío gratis',"You've unlocked free":'Desbloqueaste envío gratis:','Add':'Agrega','Undo':'Deshacer','Cart emptied':'Carrito vaciado',
 // checkout
@@ -57,6 +61,7 @@ const NOTES_ES={'Blackberry':'Mora','Toasted oak':'Roble tostado','Cinnamon':'Ca
 Object.assign(ES,NOTES_ES);
 CATALOG.forEach(p=>{if(DESC_ES[p.id]){ES[p.desc]=DESC_ES[p.id];ES[firstLine(p.desc)]=firstLine(DESC_ES[p.id])}});
 const RULES=[
+ [/^(\d+) products?$/,m=>m[1]+(m[1]==='1'?' producto':' productos')],[/^Only (\d+) left\. Lower the amount to order\.$/,m=>'Solo quedan '+m[1]+'. Baja la cantidad para hacer el pedido.'],
  [/^All (\w+) is (.+) off (this week|until (.+))\.$/,m=>m[2]+' de descuento en '+(tr(m[1][0].toUpperCase()+m[1].slice(1))||m[1]).toLowerCase()+' '+(m[4]?'hasta el '+m[4]:'esta semana')+'.'],[/^All (Wine|Whiskey|Vodka|Tequila|Rum|Gin|Liqueur|Beer|Seltzer)$/,m=>tr(m[1])||m[1]],
  [/^Prices good (.+) – (.+)$/,m=>'Precios válidos del '+m[1]+' al '+m[2]],[/^This week at (.+)$/,m=>'Esta semana en '+m[1]],[/^(.+) · ends (.+)$/,m=>m[1].replace('All ','Todo ')+' · termina '+m[2]],[/^Extra points on top of your usual (\d+) point per \$1$/,m=>'Puntos adicionales a tu tasa normal de '+m[1]+' punto por $1'],[/^Sale prices still earn Store Rewards points\. (\d+) points = (\$[\d.]+) off\.$/,m=>'Los precios de oferta también ganan puntos. '+m[1]+' puntos = '+m[2]+' de descuento.'],
  [/^([▲▼]) (\d+)% vs yesterday$/,m=>m[1]+' '+m[2]+'% vs ayer'],[/^([▲▼]) (\d+) vs yesterday$/,m=>m[1]+' '+m[2]+' vs ayer'],[/^Yesterday (\$[\d.,]+)$/,m=>'Ayer '+m[1]],[/^Saved (.+)$/,m=>'Guardado: '+m[1]],[/^Added (.+)\. It’s live on the website and app\.$/,m=>'Agregado: '+m[1]+'. Ya aparece en el sitio y la app.'],[/^(\d+) points credited to (.+)$/,m=>m[1]+' puntos acreditados a '+m[2]],[/^(\d+) sold online$/,m=>m[1]+' vendidos en línea'],[/^Total (\$[\d.,]+)$/,m=>'Total '+m[1]],
@@ -104,9 +109,9 @@ i18nObs.observe(document.body,{childList:true,subtree:true,characterData:true});
 
 function applyPrefs(){
   const html=document.documentElement;html.dataset.mode=PREF.mode;html.lang=PREF.lang;
-  const mb=$('#modeBtn'),lb=$('#langBtn');
-  if(mb){mb.innerHTML=PREF.mode==='dark'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';mb.setAttribute('aria-label',PREF.mode==='dark'?(PREF.lang==='es'?'Modo día':'Day mode'):(PREF.lang==='es'?'Modo noche':'Night mode'));mb.title=mb.getAttribute('aria-label')}
-  if(lb){lb.textContent=PREF.lang==='es'?'English':'Español';lb.setAttribute('aria-label',PREF.lang==='es'?'Switch to English':'Cambiar a español')}
+  /* one pair in the navbar, one in the strip above the app and admin */
+  $$('[data-act=toggleMode]').forEach(mb=>{mb.innerHTML=PREF.mode==='dark'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';mb.setAttribute('aria-label',PREF.mode==='dark'?(PREF.lang==='es'?'Modo día':'Day mode'):(PREF.lang==='es'?'Modo noche':'Night mode'));mb.title=mb.getAttribute('aria-label')});
+  $$('[data-act=toggleLang]').forEach(lb=>{const es=PREF.lang==='es',nav=lb.classList.contains('hbtn');lb.lang=es?'en':'es';lb.textContent=nav?(es?'EN':'ES'):es?'English':'Español';lb.setAttribute('aria-label',(nav?lb.textContent+', ':'')+(es?'Switch to English':'Cambiar a español'))});
 }
 A.toggleMode=()=>{PREF.mode=PREF.mode==='dark'?'light':'dark';savePref();applyPrefs()};
 A.toggleLang=()=>{

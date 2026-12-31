@@ -1,5 +1,5 @@
 /* Customer website: home, shop, product, cart, checkout, order tracking, account. */
-const F={cats:[],price:'',inStock:false,deal:false,bonus:false,q:'',sort:'feat',title:''};
+const F={cats:[],price:'',inStock:false,deal:false,bonus:false,q:'',sort:'feat'};
 let PAGE='home';
 
 /* ---------- header ---------- */
@@ -15,21 +15,11 @@ function renderHeader(){
   $('#utilTxt').innerHTML=f==='pickup'?`Pickup at <b>${esc(ST.name)}</b>, ${esc(ST.address.split(',')[0])} · ${isOpen()?'Open now':'Closed now'}, ${hoursTxt()}`:f==='delivery'?`Delivery ${S.zip?'to <b>'+esc(S.zip)+'</b>':'in <b>about 1 hour</b>'} · free over ${money(ST.delivery.free)}`:`Shipping to <b>${ST.shipping.states.join(', ')}</b> · adult signature required`;
 }
 
-/* ---------- product card ---------- */
-function pcard(p){
-  const d=dealFor(p),u=unit(p),bn=S.loyalty.bonus[p.id],q=inCart(p.id);
-  const tags=['',bn?`<span class="tag gold">+${bn} bonus pts</span>`:'',p.tags.includes('new')?'<span class="tag soft">New</span>':'',p.tags.includes('staff')?'<span class="tag soft">Staff pick</span>':'',p.tags.includes('local')?'<span class="tag soft">Local</span>':''].filter(Boolean).slice(0,3).join('');
-  return `<article class="pc"><div class="tags">${tags}</div><a class="ph" href="#p-${p.id}" aria-label="${esc(p.brand+' '+p.name)}">${bottle(p,p.shape==='can'?160:190)}</a>
-  <span class="brand">${esc(p.brand)}</span><h3><a href="#p-${p.id}">${esc(p.name)}</a></h3><span class="meta">${esc(p.size)} · ${esc(p.origin.split(',').pop().trim())}</span>
-  <div class="price"><b>${money(u)}</b>${d?`<s>${money(p.price)}</s>`:''}</div><span class="stk ${stockCls(p)}">${stockTxt(p)}</span>
-  <div class="pfoot">${p.stock<=0?'<button class="btn ghost block" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q} in cart</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn addb" data-act="add" data-id="${p.id}">Add to cart</button>`}</div></article>`;
-}
-
 /* ---------- carved shelf ---------- */
 /* One product in a bay. The picture behind each row is drawn in css/style.css. */
 function bay(p){
   const d=dealFor(p),u=unit(p),q=inCart(p.id),n=esc(p.brand+' '+p.name);
-  return `<li class="bay"><a class="niche" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>
+  return `<li class="bay${p.stock<=0?' gone':''}${p.shape==='can'?' can':''}"><a class="niche" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>
   <h3><a href="#p-${p.id}">${esc(p.brand)}</a></h3><b class="plaque${d?' sale':''}">${money(u)}</b><p>${esc(p.name)}</p><p>${esc(p.size)}</p>
   ${d?`<p class="hot">Usually ${money(p.price)}</p>`:''}${p.stock<=0?'':p.stock<=p.low?`<p class="hot">${stockTxt(p)}</p>`:'<p>In stock</p>'}
   <div class="bact">${p.stock<=0?'<button class="btn ghost" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q}</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn ghost" data-act="add" data-id="${p.id}" aria-label="Add ${n}">Add</button>`}</div></li>`;
@@ -73,18 +63,31 @@ function homePage(){
 /* ---------- shop ---------- */
 function setShopFromRoute(r){
   const k=r.replace('shop','').replace(/^-/,'');
-  Object.assign(F,{cats:[],price:'',inStock:false,deal:false,bonus:false,title:'',staff:false,fresh:false});
+  Object.assign(F,{cats:[],price:'',inStock:false,deal:false,bonus:false,staff:false,fresh:false});
   if(!k)return;
   const c=cats().find(x=>x.toLowerCase()===k);
   if(c)F.cats=[c];
   else if(k==='wine')F.cats=GROUPS.Wine;else if(k==='spirits')F.cats=GROUPS.Spirits;else if(k==='beer-seltzer')F.cats=GROUPS['Beer & Seltzer'];
-  else if(k==='deals'){F.deal=true;F.title="This week's deals"}else if(k==='bonus'){F.bonus=true;F.title='Bonus points items'}
-  else if(k==='staff'){F.staff=true;F.title='Staff picks'}else if(k==='under-20'){F.price='a';F.title='Under $20'}else if(k==='new'){F.fresh=true;F.title='New and local'}
+  else if(k==='deals')F.deal=true;else if(k==='bonus')F.bonus=true;
+  else if(k==='staff')F.staff=true;else if(k==='under-20')F.price='a';else if(k==='new')F.fresh=true;
+}
+/* Search: every word typed must start a word on the bottle. Only when nothing fits are near spellings tried. */
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').toLowerCase().replace(/whisky/g,'whiskey').split(/[^a-z0-9]+/).filter(Boolean);
+function typos(a,b){
+  let r=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(r[j]+1,n[j-1]+1,r[j-1]+(a[i-1]!==b[j-1]));r=n}
+  return r[b.length];
+}
+function search(q){
+  const ts=plain(q),all=shown().map(p=>({p,name:plain(p.brand+' '+p.name+' '+p.cat+' '+(LOC()==='es-US'&&tr(p.cat)||'')),more:plain(p.origin+' '+p.notes.join(' '))}));
+  if(!ts.length)return{list:[]};
+  const near=(t,w)=>t.length>3&&w.length>2&&Math.min(typos(t,w),typos(t,w.slice(0,t.length)))<=(t.length>5?2:1);
+  const run=hit=>all.map(x=>({p:x.p,ok:ts.every(t=>x.name.some(w=>hit(t,w))||x.more.some(w=>hit(t,w))),n:ts.filter(t=>x.name.some(w=>hit(t,w))).length})).filter(x=>x.ok).sort((a,b)=>b.n-a.n).map(x=>x.p);
+  const exact=run((t,w)=>w.startsWith(t));
+  return exact.length?{list:exact}:{list:run(near),guess:true};
 }
 function filtered(){
-  const q=F.q.trim().toLowerCase();
-  let ps=shown().filter(p=>(!F.cats.length||F.cats.includes(p.cat))
-    &&(!q||(p.brand+' '+p.name+' '+p.cat+' '+p.origin+' '+p.notes.join(' ')).toLowerCase().includes(q))
+  const ps=(F.q.trim()?search(F.q).list:shown()).filter(p=>(!F.cats.length||F.cats.includes(p.cat))
     &&(!F.inStock||p.stock>0)&&(!F.deal||dealFor(p))&&(!F.bonus||S.loyalty.bonus[p.id])&&(!F.staff||p.tags.includes('staff'))&&(!F.fresh||p.tags.includes('new')||p.tags.includes('local'))
     &&(()=>{const u=unit(p);return!F.price||(F.price==='a'&&u<20)||(F.price==='b'&&u>=20&&u<40)||(F.price==='c'&&u>=40&&u<60)||(F.price==='d'&&u>=60)})());
   const s=F.sort;
@@ -92,24 +95,31 @@ function filtered(){
   ps.sort((a,b)=>(a.stock<=0)-(b.stock<=0));
   return ps;
 }
+const shopTitle=()=>F.q.trim()?`Results for “${F.q.trim()}”`:F.staff?'Staff picks':F.fresh?'New and local':F.cats.length===1?F.cats[0]:F.cats.length?(F.cats.length===GROUPS.Spirits.length&&F.cats.every(c=>GROUPS.Spirits.includes(c))?'Spirits':F.cats.join()===GROUPS['Beer & Seltzer'].join()?'Beer and seltzer':F.cats.join(', ')):F.deal?"This week's deals":F.bonus?'Bonus points items':F.price==='a'?'Under $20':'All products';
+const fcount={type:()=>F.cats.length,price:()=>F.price?1:0,only:()=>F.inStock+F.deal+F.bonus};
 function shopPage(){
-  const title=F.q?`Results for “${esc(F.q)}”`:F.title||(F.cats.length===1?F.cats[0]:F.cats.length&&F.cats.length===GROUPS.Spirits.length&&F.cats.every(c=>GROUPS.Spirits.includes(c))?'Spirits':F.cats.length?F.cats.join(', '):'All products');
-  return `<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#shop">Shop</a>${title!=='All products'?' / '+title:''}</div>
-  <div class="shop"><aside class="filters" id="filters" aria-label="Filters">
-    <div class="row between"><h3 style="font-size:20px">Filters</h3><button class="link" data-act="clearF">Clear all</button></div>
-    ${Object.entries(GROUPS).map(([g,cs])=>`<div><h4>${g}</h4>${cs.map(c=>`<label class="chk"><input type="checkbox" data-f="cat" value="${c}" ${F.cats.includes(c)?'checked':''}>${c} <span class="muted tiny">(${shown().filter(p=>p.cat===c).length})</span></label>`).join('')}</div>`).join('')}
-    <div><h4>Price</h4>${[['','Any price'],['a','Under $20'],['b','$20 to $40'],['c','$40 to $60'],['d','$60 and up']].map(([k,t])=>`<label class="chk"><input type="radio" name="pr" data-f="price" value="${k}" ${F.price===k?'checked':''}>${t}</label>`).join('')}</div>
-    <div><h4>Show only</h4><label class="chk"><input type="checkbox" data-f="inStock" ${F.inStock?'checked':''}>In stock now</label><label class="chk"><input type="checkbox" data-f="deal" ${F.deal?'checked':''}>On deal</label><label class="chk"><input type="checkbox" data-f="bonus" ${F.bonus?'checked':''}>Bonus points</label></div>
-    <button class="btn fbtn" data-act="closeF">Show results</button>
-  </aside>
-  <section><div class="ftop"><div><h1 style="font-size:clamp(28px,3.4vw,38px)">${title}</h1><span class="muted sm" id="rcount"></span></div>
-    <div class="row"><button class="btn ghost s fbtn" data-act="openF">Filters</button><select data-f="sort" aria-label="Sort by">${[['feat','Featured'],['deal','Deals first'],['lo','Price: low to high'],['hi','Price: high to low'],['az','Name: A to Z']].map(([k,t])=>`<option value="${k}" ${F.sort===k?'selected':''}>Sort: ${t}</option>`).join('')}</select></div></div>
-    <div class="pgrid" id="pgrid"></div></section></div></div>`;
+  const chk=(f,on,t,v='')=>`<label class="chk"><input type="checkbox" data-f="${f}" value="${v}" ${on?'checked':''}>${t}</label>`;
+  const grp=(k,t,body)=>`<div class="fgrp"><button class="fsum" data-act="fpan" aria-expanded="false" aria-controls="fp-${k}"><span>${t}</span><span data-cnt="${k}"></span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button><div class="fpan" id="fp-${k}" role="group" aria-label="${t}"><h3>${t}</h3>${body}</div></div>`;
+  return `<section class="shopsec"><div class="crumb"><a href="#home">Home</a> / <a href="#shop">Shop</a></div>
+  <div class="shead"><h1 id="stitle" tabindex="-1"></h1><p id="rcount" role="status"></p></div>
+  <div class="fbar"><button class="btn ghost fbtn" id="fopen" data-act="openF" aria-expanded="false" aria-controls="filters"><span>Filters</span><span data-cnt="all"></span></button>
+    <div class="filters" id="filters" role="group" aria-label="Filters"><div class="fhead"><h2>Filters</h2><button class="x" data-act="closeF" aria-label="Close filters">×</button></div>
+    ${grp('type','Type',`<div class="fcols">${Object.values(GROUPS).map(cs=>`<div>${cs.map(c=>chk('cat',F.cats.includes(c),`<span>${c}</span> <span class="muted">${shown().filter(p=>p.cat===c).length}</span>`,c)).join('')}</div>`).join('')}</div>`)}
+    ${grp('price','Price',[['','Any price'],['a','Under $20'],['b','$20 to $40'],['c','$40 to $60'],['d','$60 and up']].map(([k,t])=>`<label class="chk"><input type="radio" name="pr" data-f="price" value="${k}" ${F.price===k?'checked':''}>${t}</label>`).join(''))}
+    ${grp('only','Show only',chk('inStock',F.inStock,'In stock now')+chk('deal',F.deal,'On deal')+chk('bonus',F.bonus,'Bonus points'))}
+    <div class="fend"><button class="link" id="fclear" data-act="clearF">Clear filters</button><button class="btn gold fbtn" data-act="closeF">Show results</button></div></div>
+    <select data-f="sort" aria-label="Sort by">${[['feat','Featured'],['deal','Deals first'],['lo','Price: low to high'],['hi','Price: high to low'],['az','Name: A to Z']].map(([k,t])=>`<option value="${k}" ${F.sort===k?'selected':''}>Sort: ${t}</option>`).join('')}</select></div>
+  <h2 class="vh">Bottles</h2><div id="pgrid"></div></section>`;
 }
 function renderGrid(){
-  const g=$('#pgrid');if(!g)return;const ps=filtered();
-  g.innerHTML=ps.length?ps.map(pcard).join(''):`<div class="empty" style="grid-column:1/-1"><h3>Nothing matches yet</h3><p>Try fewer filters or another search.</p><button class="btn ghost" data-act="clearF">Clear filters</button></div>`;
-  $('#rcount').textContent=ps.length+' product'+(ps.length===1?'':'s')+' · live stock';
+  const g=$('#pgrid');if(!g)return;
+  const ps=filtered(),q=F.q.trim(),s=q?search(q):null,none=s&&!s.list.length;
+  $('.fbar').hidden=!!none;$('#stitle').textContent=shopTitle();
+  $('#rcount').textContent=none?'':ps.length+(ps.length===1?' product':' products');
+  let all=0;for(const k in fcount){const n=fcount[k]();all+=n;$(`[data-cnt=${k}]`).textContent=n?`(${n})`:''}
+  $('[data-cnt=all]').textContent=all?`(${all})`:'';$('#fclear').hidden=!all;
+  g.innerHTML=ps.length?`${s&&s.guess?`<p class="fnote">No exact match. These are the closest names.</p>`:''}<ul class="shelf">${ps.map(bay).join('')}</ul>`
+  :`<div class="none"><p>${none?'We could not find that one. Check the spelling, or call the store and ask.':'No bottle fits all of these filters.'}</p>${none?'<button class="btn" data-act="clearF" data-all="1">See all bottles</button><a class="btn ghost" href="tel:'+S.settings.phone.replace(/[^\d+]/g,'')+'">Call the store</a>':'<button class="btn" data-act="clearF">Clear filters</button>'}</div>${none?shelf('Staff picks','','#shop-staff',shown().filter(p=>p.stock>0&&p.tags.includes('staff')).slice(0,5)):''}`;
 }
 
 /* ---------- product ---------- */
@@ -147,24 +157,37 @@ function renderCart(){
   renderHeader();
   if($('#drawer').hidden)return;
   const c=me(),q=quote({lines:S.cart,method:S.fmode,usePts:false,cid:c&&c.id}),ST=S.settings;
-  $('#cartBody').innerHTML=q.rows.length?q.rows.map(r=>`<div class="li"><a class="th" href="#p-${r.p.id}" data-act="closeCart">${bottle(r.p,74)}</a><div class="tx"><span class="muted tiny">${esc(r.p.brand)}</span><br><b>${esc(r.p.name)}</b><br><span class="muted">${esc(r.p.size)}</span><div class="row" style="margin-top:8px;justify-content:space-between"><div class="qty"><button data-act="dec" data-id="${r.p.id}" aria-label="One less">−</button><b>${r.qty}</b><button data-act="inc" data-id="${r.p.id}" aria-label="One more">+</button></div><span><b>${money(r.u*r.qty)}</b>${r.u<r.p.price?`<br><s class="muted tiny">${money(r.p.price*r.qty)}</s>`:''}</span></div></div></div>`).join('')+`<button class="link" style="margin:14px 0" data-act="clearCart">Empty cart</button>`
+  $('#cartBody').innerHTML=q.rows.length?q.rows.map(r=>`<div class="li"><a class="th" href="#p-${r.p.id}" data-act="closeCart" tabindex="-1" aria-hidden="true">${shelfBottle(r.p)}</a><div class="tx"><span class="muted tiny">${esc(r.p.brand)}</span><br><b>${esc(r.p.name)}</b><br><span class="muted">${esc(r.p.size)}</span><div class="row" style="margin-top:8px;justify-content:space-between"><div class="qty"><button data-act="dec" data-id="${r.p.id}" aria-label="One less">−</button><b>${r.qty}</b><button data-act="inc" data-id="${r.p.id}" aria-label="One more">+</button></div><span><b>${money(r.u*r.qty)}</b>${r.u<r.p.price?`<br><s class="muted tiny">${money(r.p.price*r.qty)}</s>`:''}</span></div>${r.qty>r.p.stock?`<p class="err">${r.p.stock>0?`Only ${r.p.stock} left. Lower the amount to order.`:'Sold out. Remove it to order.'}</p>`:''}</div></div>`).join('')+`<button class="link" style="margin:14px 0" data-act="clearCart">Empty cart</button>`
   :`<div class="empty"><svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" style="margin:0 auto 10px"><path d="M10 2h4v5l2 3v12H8V10l2-3z"/></svg><h3>Your cart is empty</h3><p>Let's fix that.</p><a class="btn" href="#shop" data-act="closeCart">Start shopping</a></div>`;
-  const freeAt=S.fmode==='delivery'?ST.delivery.free:S.fmode==='shipping'?ST.shipping.free:0;
-  $('#cartFoot').innerHTML=q.rows.length?`${freeAt?`<div class="sm">${q.sub>=freeAt?`<b style="color:var(--ok)">You've unlocked free ${S.fmode}</b>`:`Add <b>${money(freeAt-q.sub)}</b> for free ${S.fmode}`}<div class="prog" style="margin-top:6px"><i style="width:${Math.min(100,q.sub/freeAt*100)}%"></i></div></div>`:''}
+  const D=ST.delivery,ship=S.fmode==='shipping',at=ship?ST.shipping.free:!D.on?0:q.sub<D.min?D.min:D.free,what=ship?'free shipping':at===D.min&&q.sub<at?'local delivery':'free delivery';
+  $('#cartFoot').innerHTML=q.rows.length?`${at?`<div class="sm">${q.sub>=at?`<b style="color:var(--ok)">You've unlocked ${what}</b>`:`Add <b>${money(at-q.sub)}</b> <span>for ${what}</span>`}<div class="prog"><i style="transform:scaleX(${Math.min(1,q.sub/at)})"></i></div></div>`:''}
     <div class="sum"><div><span>Subtotal (${q.count} item${q.count>1?'s':''})</span><b>${money(q.sub)}</b></div>${q.saved?`<div class="g"><span>Deal savings</span><span>−${money(q.saved)}</span></div>`:''}<div class="muted tiny"><span>${c?`You'll earn ${q.earn} points on this order`:`Sign in to earn ${q.earn} points`}</span></div></div>
     <a class="btn gold block" href="#checkout" data-act="closeCart" style="min-height:52px">Checkout · ${money(q.sub)}</a>`:'';
 }
 A.openCart=()=>{$('#ov').hidden=false;$('#drawer').hidden=false;renderCart();setTimeout(()=>$('#closeCart').focus(),20)};
 A.closeCart=()=>{$('#ov').hidden=true;$('#drawer').hidden=true;$('#ov').dataset.for=''};
 A.clearCart=()=>{const keep=S.cart.map(l=>({...l}));S.cart=[];save();toast('Cart emptied',()=>{S.cart=keep});refresh()};
-A.add=el=>{if(setQty(+el.dataset.id,inCart(+el.dataset.id)+1))refresh()};
-A.inc=A.add;
-A.dec=el=>{const id=+el.dataset.id,q=inCart(id);setQty(id,q-1,true);if(q===1)toast('Removed '+prod(id).brand+' '+prod(id).name,()=>setQty(id,1,true));refresh()};
-A.pq=el=>{PQ=Math.max(1,PQ+ +el.dataset.n);const p=prod(PAGE.slice(2));if(p&&PQ>p.stock-inCart(p.id))PQ=Math.max(1,p.stock-inCart(p.id));renderPage()};
-A.addPQ=el=>{const id=+el.dataset.id;if(setQty(id,inCart(id)+PQ,true)){toast(PQ+' × '+prod(id).brand+' '+prod(id).name+' added','cart');PQ=1;refresh()}};
+/* the page is drawn again after a change, so put keyboard focus back on the same bottle */
+function redo(el){
+  const box=el.closest('#drawer')?'#drawer':'#spage',had=document.activeElement===el,k=`[data-id="${el.dataset.id}"]`,act=el.dataset.act;refresh();
+  if(had){const n=$(`${box} [data-act=${act}]${k}`)||$(`${box} [data-act=inc]${k}`)||$(`${box} [data-act=add]${k}`)||(box==='#drawer'&&$('#closeCart'));if(n)n.focus({preventScroll:true})}
+}
+A.inc=el=>{if(setQty(+el.dataset.id,inCart(+el.dataset.id)+1,!!el.closest('#drawer')))redo(el)};
+A.add=el=>{const fly=flyToCart(el),n=cartCount();A.inc(el);if(cartCount()>n)fly()};
+/* setQty refuses amounts above stock, so when stock fell below the cart, go straight down to what is left */
+A.dec=el=>{const id=+el.dataset.id,q=Math.min(inCart(id),prod(id).stock+1);setQty(id,q-1,true);if(q===1)toast('Removed '+prod(id).brand+' '+prod(id).name,()=>setQty(id,1,true));redo(el)};
+A.pq=el=>{PQ=Math.max(1,PQ+ +el.dataset.n);const p=prod(PAGE.slice(2));if(p&&PQ>p.stock-inCart(p.id))PQ=Math.max(1,p.stock-inCart(p.id));const had=document.activeElement===el;renderPage();if(had)$(`#spage [data-act=pq][data-n="${el.dataset.n}"]`).focus({preventScroll:true})};
+A.addPQ=el=>{const id=+el.dataset.id,fly=flyToCart(el);if(setQty(id,inCart(id)+PQ,true)){toast(PQ+' × '+prod(id).brand+' '+prod(id).name+' added','cart');PQ=1;const had=document.activeElement===el;refresh();fly();const n=had&&$('#spage [data-act=addPQ]');if(n)n.focus({preventScroll:true})}};
 A.fmode=el=>{S.fmode=el.dataset.m;if(CO)CO.method=S.fmode;save();renderHeader();renderCart();if(PAGE==='checkout')renderPage()};
-A.openF=()=>$('#filters').classList.add('open');A.closeF=()=>$('#filters').classList.remove('open');
-A.clearF=()=>{Object.assign(F,{cats:[],price:'',inStock:false,deal:false,bonus:false,q:'',title:'',staff:false,fresh:false});$('#q').value='';if(location.hash!=='#shop')location.hash='shop';else renderPage()};
+function setF(open){const f=$('#filters');if(!f||f.classList.contains('open')===open)return;f.classList.toggle('open',open);$('#fopen').setAttribute('aria-expanded',open);if(open)f.querySelector('.x').focus();else if(f.contains(document.activeElement)||document.activeElement===document.body)$('#fopen').focus({preventScroll:true})}
+A.openF=()=>setF(true);A.closeF=()=>setF(false);
+const setPan=el=>$$('.fsum').forEach(b=>b.setAttribute('aria-expanded',b===el&&b.getAttribute('aria-expanded')!=='true'));
+A.fpan=setPan;
+A.clearF=el=>{
+  Object.assign(F,{cats:[],price:'',inStock:false,deal:false,bonus:false,staff:false,fresh:false});if(el.dataset.all){F.q='';$('#q').value=''}
+  const top=()=>$('#stitle').focus({preventScroll:true});
+  if(location.hash!=='#shop'){addEventListener('hashchange',top,{once:true});location.hash='shop'}else{renderPage();top()}
+};
 
 /* ---------- checkout ---------- */
 let CO=null;
@@ -204,7 +227,7 @@ function checkoutPage(){
       <div class="fg"><label class="f">Full name<input id="coName" value="${esc(CO.name)}" autocomplete="name"></label><label class="f">Mobile phone<input id="coPhone" value="${esc(CO.phone)}" inputmode="tel" autocomplete="tel" placeholder="(561) 555-0100"></label><label class="f">Email for receipt<input id="coEmail" type="email" value="${esc(CO.email)}" autocomplete="email"></label><label class="f">Date of birth<input id="coDob" type="date" value="${esc(CO.dob)}" max="${today()}"></label></div>
       ${er('details')}<p class="sm muted" style="margin:10px 0 0">You must be 21 or older. Bring a valid photo ID that matches this name.</p></div>
     <div class="cobox"><h2><span class="n">3</span>Payment</h2>
-      <div class="paybtns" style="margin-bottom:14px"><button style="background:#000;color:#fff" data-act="quickPay" data-v="Apple Pay">Apple Pay</button><button style="background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)" data-act="quickPay" data-v="Google Pay">Google Pay</button></div>
+      <div class="paybtns" style="margin-bottom:14px"><button style="--plate:#000;color:#fff" data-act="quickPay" data-v="Apple Pay">Apple Pay</button><button data-act="quickPay" data-v="Google Pay">Google Pay</button></div>
       <div class="row tiny muted" style="justify-content:center;margin-bottom:12px">or pay with card</div>
       ${c&&c.card?`<label class="chk" style="background:var(--paper);border-radius:var(--r);padding:10px 14px;margin-bottom:10px"><input type="radio" name="pay" data-act="coPay" value="saved" ${CO.pay==='saved'?'checked':''}><b>Visa ending ${c.card}</b><span class="muted sm">saved card</span></label><label class="chk" style="margin-bottom:10px;padding:0 14px"><input type="radio" name="pay" data-act="coPay" value="card" ${CO.pay==='card'?'checked':''}>Use a different card</label>`:''}
       ${CO.pay==='card'||!c?`<div class="card-el"><div class="row between"><b class="sm">Card details</b><span class="lock">${ICON.lock}Secured by Stripe · simulated</span></div>
@@ -237,6 +260,14 @@ A.coTip=el=>{readCO();CO.tip=+el.dataset.v;renderPage()};
 A.coPay=el=>{readCO();CO.pay=el.value;renderPage()};
 A.quickPay=el=>{readCO();submitOrder(el.dataset.v)};
 A.placeOrder=()=>{readCO();submitOrder('card')};
+/* the first field behind the first message, in the order submitOrder checks them */
+function wrongField(e,m,ST){
+  const exp=CO.exp.replace(/\s/g,'').match(/^(\d{2})\/(\d{2})$/),n=CO.card.replace(/\D/g,'');
+  if(e.addr&&m==='delivery'&&CO.addr.length>5&&ST.delivery.zips.includes(CO.zip))return null; /* cart too small: no field is wrong */
+  if(e.addr)return $(CO.addr.length<6?'#coAddr':m==='shipping'&&/^\d{5}$/.test(CO.zip)?'#coState':'#coZip');
+  if(e.details)return $(!CO.name?'#coName':CO.phone.replace(/\D/g,'').length<10?'#coPhone':!/^\S+@\S+\.\S+$/.test(CO.email)?'#coEmail':'#coDob');
+  return $(n.length<15||!luhn(n)?'#cNum':!exp||+exp[1]<1||+exp[1]>12||new Date(2000+ +exp[2],+exp[1])<new Date()?'#cExp':!/^\d{3,4}$/.test(CO.cvc)?'#cCvc':'#cNum');
+}
 function submitOrder(via){
   const c=me(),ST=S.settings,m=CO.method,e={};
   const q=quote({lines:S.cart,method:m,usePts:CO.usePts,cid:c&&c.id,tip:CO.tip});
@@ -251,7 +282,10 @@ function submitOrder(via){
     last4=n.slice(-4);
   }
   CO.err=e;
-  if(Object.keys(e).length){renderPage();const f=$('.err');if(f)f.scrollIntoView({block:'center',behavior:'smooth'});return}
+  if(Object.keys(e).length){
+    renderPage();const f=$('#spage .err'),i=wrongField(e,m,ST);if(f)f.classList.add('shake');
+    if(i){i.setAttribute('aria-invalid','true');i.classList.add('shake');if(f){f.id='coErr';i.setAttribute('aria-describedby','coErr')}i.focus({preventScroll:true})}
+    if(i||f)(i||f).scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});return}
   CO.busy=true;renderPage();
   setTimeout(()=>{
     if(c&&!c.dob)c.dob=CO.dob;
@@ -271,7 +305,7 @@ function orderPage(num){
   const when=s=>{const h=o.history.find(x=>x.s===s);return h?clock(h.t):''};
   const blurb={'New':'We\'ve got your order and payment.','Preparing':'A team member is picking your bottles from the shelf.','Ready for pickup':o.curbside?'Park in a curbside spot and tap “I’m here”.':'Come to the pickup counter with your ID.','Out for delivery':'Your driver is on the way. Have your ID ready.','Shipped':'On its way. An adult must sign with ID.','Completed':o.method==='pickup'?'Picked up. Enjoy!':'Delivered. Enjoy!'};
   return `<div class="wrap" style="max-width:980px;padding-block:30px 60px">
-    ${just?`<div class="band" style="grid-template-columns:auto 1fr;margin-bottom:24px;padding:24px"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3 3 7-7"/></svg><div><h2 style="font-size:28px">Thanks${o.guest||c?', '+esc((c?c.name:o.guest.name).split(' ')[0]):''}! Your order is in.</h2><p style="margin:6px 0 0">Receipt sent to ${esc(c?c.email:o.guest.email)}. We'll text updates to ${esc(c?c.phone:o.guest.phone)}.</p></div></div>`:''}
+    ${just?`<div class="band" style="grid-template-columns:auto 1fr;margin-bottom:24px;padding:24px"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2"><circle class="draw" pathLength="1" cx="12" cy="12" r="10"/><path class="draw tick" pathLength="1" d="M7 12.5l3 3 7-7"/></svg><div><h2 style="font-size:28px">Thanks${o.guest||c?', '+esc((c?c.name:o.guest.name).split(' ')[0]):''}! Your order is in.</h2><p style="margin:6px 0 0">Receipt sent to ${esc(c?c.email:o.guest.email)}. We'll text updates to ${esc(c?c.phone:o.guest.phone)}.</p></div></div>`:''}
     <div class="row between"><div><span class="muted sm">Order ${esc(o.id)} · placed ${clock(o.created)}</span><h1 style="font-size:clamp(28px,3.4vw,38px);margin-top:4px">${o.status==='Cancelled'?'Order cancelled':esc(custStatus(o))}</h1></div><span class="pill">${ICON.live}Updates live</span></div>
     <div class="grid2" style="margin-top:20px;align-items:start">
       <div class="cobox"><h2>Status</h2>${o.status==='Cancelled'?`<p>This order was cancelled and refunded${o.ptsUsed?'. Your '+o.ptsUsed+' points are back in your account':''}.</p>`:`<div class="track">${fl.map((s,k)=>`<div class="${k<=i?'on':''} ${k===i?'cur':''}"><i>${k<=i?ICON.check:k+1}</i><span><b>${esc(custStatus(o,s))}</b><br><span class="sm muted">${k<=i?when(s)+' · ':''}${k===i||k===i+1?esc(blurb[s]):''}</span></span></div>`).join('')}</div>`}
@@ -342,12 +376,12 @@ function renderPage(){
 function searchSugg(){
   const q=$('#q').value.trim().toLowerCase(),box=$('#sugg');
   if(q.length<2){box.hidden=true;return}
-  const ps=shown().filter(p=>(p.brand+' '+p.name+' '+p.cat).toLowerCase().includes(q)).slice(0,6);
-  box.innerHTML=ps.length?ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span style="width:28px;display:grid;place-items:center">${shelfBottle(p)}</span><span style="flex:1"><b class="sm">${esc(p.brand)} ${esc(p.name)}</b><br><span class="tiny muted">${esc(p.size)} · ${money(unit(p))} · ${stockTxt(p)}</span></span></button>`).join('')+`<button data-act="searchAll"><span class="sm" style="font-weight:600;color:var(--accTxt)">See all results for “${esc($('#q').value.trim())}”</span></button>`:`<div style="padding:16px" class="sm muted">No matches for “${esc($('#q').value.trim())}”</div>`;
+  const r=search(q),ps=r.list.slice(0,6);
+  box.innerHTML=ps.length?(r.guess?'<p class="fnote">Did you mean</p>':'')+ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span style="width:28px;display:grid;place-items:center">${shelfBottle(p)}</span><span style="flex:1"><b class="sm">${esc(p.brand)} ${esc(p.name)}</b><br><span class="tiny muted">${esc(p.size)} · ${money(unit(p))} · ${stockTxt(p)}</span></span></button>`).join('')+`<button data-act="searchAll"><span class="sm" style="font-weight:600;color:var(--accTxt)">See all results for “${esc($('#q').value.trim())}”</span></button>`:`<div class="nohit"><p>No matches for “${esc($('#q').value.trim())}”</p><p>Try a kind of drink</p>${cats().map(c=>`<a href="#shop-${c.toLowerCase()}" data-act="find">${c}</a>`).join('')}</div>`;
   box.hidden=false;
 }
 A.sugg=el=>{setFind(false);$('#sugg').hidden=true;location.hash='p-'+el.dataset.id};
-A.searchAll=()=>{setFind(false);F.q=$('#q').value.trim();$('#sugg').hidden=true;F.cats=[];F.title='';if(location.hash!=='#shop')location.hash='shop';else renderPage()};
+A.searchAll=()=>{setFind(false);F.q=$('#q').value.trim();$('#sugg').hidden=true;setShopFromRoute('shop');if(location.hash!=='#shop')location.hash='shop';else renderPage()};
 
 /* ---------- deal labels + weekly ad ---------- */
 function weeklyAd(){

@@ -5,7 +5,7 @@ const odSheet=Sheet($('#odet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{ODET=null
 const cdSheet=Sheet($('#cdet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{CDET=null}});
 asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;renderApp()}});
 
-A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
+A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}$('#toast').hidden=true;cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
 A.closeCart=()=>cartSheet.hide();
 A.closeModal=()=>closeModal();
 let menuFrom=null;
@@ -36,7 +36,7 @@ function route(){
   const h=(location.hash.slice(1)||'home');
   const prevView=VIEW;
   if(h==='app')VIEW='app';else if(h.startsWith('admin'))VIEW='admin';else VIEW='store';
-  document.body.dataset.view=VIEW;setMenu(false);setFind(false);
+  document.body.dataset.view=VIEW;setMenu(false);setFind(false);setF(false);
   $$('.view').forEach(v=>v.hidden=v.id!=='v-'+VIEW);
   $$('.views a').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW));
   $('#chrome').hidden=VIEW!=='store';$('#fmodeBar').hidden=VIEW==='admin';$('#utilTxt').hidden=VIEW!=='store';
@@ -60,12 +60,21 @@ A.ageYes=()=>{S.ageOk=true;save();closeModal();const d=$('.deal');if(d)d.classLi
 A.ageNo=()=>{$('#ageErr').textContent='Sorry, you need to be 21 or older to shop with us. Come back soon!'};
 
 /* ---------- events ---------- */
+document.addEventListener('focusout',e=>{const t=e.relatedTarget;if(!t)return;if(e.target.closest('.fgrp')&&!t.closest('.fgrp'))setPan();if(e.target.closest('#filters')&&!t.closest('#filters'))setF(false)});
+/* a bottle photo that fails to load becomes the drawn bottle */
+document.addEventListener('error',e=>{
+  const t=e.target,m=t.tagName==='IMG'&&t.src.match(/assets\/bottles\/(\d+)\.webp/),p=m&&prod(+m[1]);if(!p)return;
+  if(t.closest('.refl'))t.remove();else t.outerHTML=bottle(p,300);
+},true);
 $('#menu').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('#menu,[data-act=menu]'))setMenu(false)});
 $('#find').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('#find,[data-act=find]'))setFind(false)});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
   if(!e.target.closest('.search,[data-act=find]'))setFind(false);
   if(!e.target.closest('#menu,[data-act=menu]')||e.target.closest('#menu a'))setMenu(false);
+  if(e.target.closest('a[href="#shop"]')){A.clearQ();if(location.hash==='#shop'){setShopFromRoute('shop');renderPage()}}
+  if(!e.target.closest('.fgrp'))setPan();
+  if(!e.target.closest('#filters,[data-act=openF]'))setF(false);
   if(e.target===$('#ov'))return A.closeCart();
   if(e.target===$('#ov2')){if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();return}
   if(e.target===$('#modal')&&!$('#mbox [data-locked]'))return closeModal();
@@ -94,8 +103,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,id=t.id,d=t.dataset;
   if(d.f){
-    if(d.f==='cat'){F.cats=t.checked?[...new Set([...F.cats,t.value])]:F.cats.filter(c=>c!==t.value);F.title=''}
-    else if(d.f==='price'){F.price=t.value;if(F.title==='Under $20'){F.title='';$('#spage h1').textContent='All products';$('.crumb').lastChild.textContent=''}}else if(d.f==='sort')F.sort=t.value;else F[d.f]=t.checked;
+    if(d.f==='cat'){F.cats=t.checked?[...new Set([...F.cats,t.value])]:F.cats.filter(c=>c!==t.value)}
+    else if(d.f==='price')F.price=t.value;else if(d.f==='sort')F.sort=t.value;else F[d.f]=t.checked;
     renderGrid();return;
   }
   if(id==='coPts'){readCO();CO.usePts=t.checked;renderPage();return}
@@ -110,6 +119,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('#modal').hidden&&!$('#mbox [data-locked]'))return closeModal();
     if(cartSheet.open)return cartSheet.hide();if(odSheet.open)return odSheet.hide();if(cdSheet.open)return cdSheet.hide();if(ASH)return closeSheet();
+    const pan=$('.fsum[aria-expanded=true]');if(pan){setPan();pan.focus()}setF(false);
     if($('#menu').classList.contains('open')){setMenu(false);menuFrom.focus()}
     if(!$('#find').hidden){setFind(false);$('#findBtn').focus()}
   }
@@ -124,7 +134,7 @@ function liveTick(){
   S.synced=now();save();
   const a=document.activeElement,typing=a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName);
   if(!typing&&$('#modal').hidden){
-    if(VIEW==='store'){if(PAGE.startsWith('shop'))renderGrid();else if(PAGE!=='checkout')renderPage();renderHeader()}
+    if(VIEW==='store'){if(PAGE.startsWith('shop')){if(!$('#pgrid :focus-visible'))renderGrid()}else if(PAGE!=='checkout')renderPage();renderHeader()}
     else if(VIEW==='app'){if(!ASH||ASH.t!=='co')renderApp()}
     else if(!['settings','rewards','deals'].includes(AD))renderAdmin();
   }
