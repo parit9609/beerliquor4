@@ -17,11 +17,11 @@ function renderHeader(){
 
 /* ---------- carved shelf ---------- */
 /* One product in a bay. The picture behind each row is drawn in css/style.css. */
-function bay(p){
-  const d=dealFor(p),u=unit(p),q=inCart(p.id),n=esc(p.brand+' '+p.name);
-  return `<li class="bay${p.stock<=0?' gone':''}${p.shape==='can'?' can':''}"><a class="niche" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>
-  <h3><a href="#p-${p.id}">${esc(p.brand)}</a></h3><b class="plaque${d?' sale':''}">${money(u)}</b><p>${esc(p.name)}</p><p>${esc(p.size)}</p>
-  ${d?`<p class="hot">Usually ${money(p.price)}</p>`:''}${p.stock<=0?'':p.stock<=p.low?`<p class="hot">${stockTxt(p)}</p>`:'<p>In stock</p>'}
+function bay(p,app){
+  const d=dealFor(p),u=unit(p),q=inCart(p.id),n=esc(p.brand+' '+p.name),to=app?`href="#app" data-act="aProd" data-id="${p.id}"`:`href="#p-${p.id}"`,pts=app&&S.loyalty.bonus[p.id];
+  return `<li class="bay${p.stock<=0?' gone':''}${p.shape==='can'?' can':''}"><a class="niche" ${to} tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>
+  <h3><a ${to}>${esc(p.brand)}</a></h3><b class="plaque${d?' sale':''}">${money(u)}</b><p>${esc(p.name)}</p><p>${esc(p.size)}</p>
+  ${d?`<p class="hot">Usually ${money(p.price)}</p>`:''}${p.stock<=0?'':p.stock<=p.low?`<p class="hot">${stockTxt(p)}</p>`:'<p>In stock</p>'}${pts?`<p class="ink">+${pts} bonus pts</p>`:''}
   <div class="bact">${p.stock<=0?'<button class="btn ghost" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q}</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn ghost" data-act="add" data-id="${p.id}" aria-label="Add ${n}">Add</button>`}</div></li>`;
 }
 function shelf(title,sub,href,list){
@@ -379,7 +379,7 @@ function accountPage(){
   return `<div class="wrap"><h1 class="hi">Hi ${esc(c.name.split(' ')[0])}</h1><div class="acct">
     <div><div class="loycard"><div class="row between"><span>Store Rewards · ${esc(t.name)}</span><span>${t.mult}× points</span></div><div class="big">${c.points.toLocaleString()}</div><span>points · worth ${money(ptsVal(c.points))}${pd?` · <b>${pd} pending</b>`:''}</span>
       ${nt?`<div class="bar"><i style="width:${Math.min(100,(c.lifetime-t.min)/(nt.min-t.min)*100)}%"></i></div><span class="sm">${(nt.min-c.lifetime).toLocaleString()} more points to ${esc(nt.name)} (${nt.mult}×)</span>`:'<p class="sm">You\'re at our top tier. Thank you!</p>'}
-      <div class="barcode">${barcode(c.id.length*97+c.name.length)}<span>${c.id.toUpperCase().padStart(4,'0')}-${c.phone.replace(/\D/g,'').slice(-4)}</span></div><p class="tiny">Scan at the register to earn points in store too</p></div>
+      ${memberCode(c)}<p class="tiny">Scan at the register to earn points in store too</p></div>
       <section class="cobox"><h2>My details <button class="link sm" data-act="editMe">Edit</button></h2><dl class="mine"><dt>Name</dt><dd data-noi18n>${esc(c.name)}</dd><dt>Email</dt><dd data-noi18n>${esc(c.email)}</dd><dt>Phone</dt><dd>${esc(c.phone)}</dd><dt>Address</dt><dd>${esc(c.addr||'No saved address')}</dd><dt>Saved card</dt><dd>${c.card?'Visa ending '+esc(c.card):'None saved'}</dd><dt>Member since</dt><dd>${new Date(c.joined).toLocaleDateString(LOC(),{month:'long',year:'numeric'})}</dd></dl><button class="btn ghost s" data-act="signOut">Sign out</button></section></div>
     <div><section class="cobox"><h2>Orders</h2>${os.length?os.slice(0,12).map(o=>{const n=o.items.reduce((a,x)=>a+x.qty,0);return `<a class="orow" href="#order-${o.id.slice(1)}"><span><b>${esc(o.id)}</b><br><span class="sm muted">${dayLbl(o.created)}</span></span><span class="sm muted">${n+(n===1?' item':' items')}</span><span class="st ${stCls(o.status)}">${esc(custStatus(o))}</span><b>${money(o.total)}</b></a>`}).join(''):'<p class="muted">No orders yet. <a href="#shop">Start shopping</a></p>'}</section>
       <section class="cobox"><h2>Points history</h2>${hist.length?hist.slice(0,12).map(l=>`<div class="prow"><span><span>${esc(l.note)}</span><br><span class="muted sm">${clock(l.t)}</span></span><b class="${l.d>0?'up':''}">${l.d>0?'+':'−'}${Math.abs(l.d)}</b></div>`).join(''):'<p class="muted">No activity yet.</p>'}</section>

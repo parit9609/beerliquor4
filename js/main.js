@@ -3,7 +3,7 @@ let VIEW='store';
 const cartSheet=Sheet($('#drawer'),{axis:'x',scrim:$('#ov')});
 const odSheet=Sheet($('#odet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{ODET=null;CONFIRM=''}});
 const cdSheet=Sheet($('#cdet'),{axis:'x',scrim:$('#ov2'),onClosed:()=>{CDET=null}});
-asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;renderApp()}});
+asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;renderApp();sheetFocus()}});
 
 A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}$('#toast').hidden=true;cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
 A.closeCart=()=>cartSheet.hide();
@@ -93,7 +93,7 @@ document.addEventListener('input',e=>{
   /* a message goes away as soon as its field is being fixed */
   if(t.hasAttribute('aria-invalid')){t.removeAttribute('aria-invalid');t.removeAttribute('aria-describedby');const m=$('#'+id+'E');if(m)m.remove();CO.err={}}
   if(id==='q'){searchSugg();return}
-  if(id==='aq'){AQ=t.value;const q=AQ.toLowerCase();$('#agrid').innerHTML=shown().filter(p=>(ACAT==='All'||p.cat===ACAT)&&(!q||(p.brand+' '+p.name+' '+p.cat).toLowerCase().includes(q))).map(mini).join('')||'<p class="muted">No matches.</p>';return}
+  if(id==='aq'){AQ=t.value;$('#agrid').innerHTML=appGrid();return}
   if(id==='oq'){OQ=t.value;keepFocus('oq',renderAdmin);return}
   if(id==='iq'){IQ=t.value;keepFocus('iq',renderAdmin);return}
   if(id==='cq'){CQ=t.value;keepFocus('cq',renderAdmin);return}
@@ -112,6 +112,7 @@ document.addEventListener('change',e=>{
   if(id==='coPts'){readCO();CO.usePts=t.checked;renderPage();return}
   if(id==='coCurb'){CO.curbside=t.checked;return}
   if(id==='coState'){readCO();renderPage();return}
+  if(id==='aCurb'){ACO.curb=t.checked;return}
   if(id==='aPts'){ACO.usePts=t.checked;renderSheet();return}
   if(id==='icat'){ICAT=t.value;renderAdmin();return}
   if(id==='ilow'){ILOW=t.checked;renderAdmin();return}

@@ -63,7 +63,7 @@ function Sheet(panel,{axis='x',scrim,grab,onClosed}){
 
 /* The bottle flies to the cart in a curve: x and y run on different easings. The cart itself has already changed, so nothing waits for this. */
 function flyToCart(from){
-  const box=from&&from.closest('.bay,.deal,.pdp'),pic=box&&box.querySelector('.niche>img,.niche>svg'),cart=$('#cartBtn');
+  const box=from&&from.closest('.bay,.deal,.pdp'),pic=box&&box.querySelector('.niche>img,.niche>svg'),cart=$(VIEW==='app'?'#abarSlot':'#cartBtn');
   if(!pic||RM.matches||!cart.animate)return()=>{};
   const a=pic.getBoundingClientRect(),b=cart.getBoundingClientRect(),h=Math.min(a.height,150),w=a.width*h/a.height;
   const x=document.createElement('div'),y=pic.cloneNode(true);
