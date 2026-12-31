@@ -22,7 +22,7 @@ function setMenu(open,from){
 A.menu=el=>setMenu(!$('#menu').classList.contains('open')||menuFrom!==el,el);
 function setFind(open){
   $('#find').hidden=!open;$('#findBtn').setAttribute('aria-expanded',open);
-  if(open){setMenu(false);$('#q').focus()}else $('#sugg').hidden=true;
+  if(open){setMenu(false);searchSugg();$('#q').focus()}else $('#sugg').hidden=true;
 }
 A.find=()=>setFind($('#find').hidden);
 A.clearQ=()=>{F.q='';$('#q').value=''};
@@ -54,13 +54,24 @@ function route(){
   }else if(VIEW==='app')renderApp();
   else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';CONFIRM='';closeFind();if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
   if(h!==lastPage||prevView!==VIEW)window.scrollTo(0,0);
+  if(lastPage&&h!==lastPage&&VIEW==='store')focusTop();
   lastPage=h;$('#sugg').hidden=true;
-  if(VIEW!=='admin'&&!S.ageOk)ageGate();
+  setGate();
 }
-function ageGate(){
-  openModal(`<div class="gate" data-locked="1"><div class="glogo" aria-hidden="true">${$('.logo').innerHTML}</div><h2>Are you 21 or older?</h2><p>You must be 21 to shop here. We check ID at pickup and delivery.</p><div class="row"><button class="btn gold" data-act="ageYes">Yes, I'm 21+</button><button class="btn ghost" data-act="ageNo">No, I'm not</button></div><p class="err" id="ageErr" role="alert"></p></div>`,440);
+/* a new page starts at its heading, for keyboards and screen readers */
+function focusTop(){const t=$$('.view h1').find(e=>e.offsetParent);if(t){t.tabIndex=-1;t.focus({preventScroll:true})}}
+/* the doors at the entrance. Asked once per visit. */
+let aged=false;try{aged=!!sessionStorage.age}catch(_){}
+function setGate(){
+  const on=VIEW!=='admin'&&!aged,was=!document.documentElement.classList.contains('in');
+  document.documentElement.classList.toggle('in',!on);
+  $$('body>*:not(#gate,#toast,script)').forEach(e=>e.inert=on);
+  if(on&&(!was||!$('#gate').contains(document.activeElement)))$('#gate').focus({preventScroll:true});
 }
-A.ageYes=()=>{S.ageOk=true;save();closeModal();const d=$('.deal');if(d)d.classList.add('first')};
+A.ageYes=()=>{
+  aged=true;try{sessionStorage.age=1}catch(_){}
+  const g=$('#gate'),d=$('.deal');g.classList.add('open');setGate();setTimeout(()=>g.classList.remove('open'),950);if(d)d.classList.add('first');
+};
 A.ageNo=()=>{$('#ageErr').textContent='Sorry, you need to be 21 or older to shop with us. Come back soon!'};
 
 /* ---------- events ---------- */

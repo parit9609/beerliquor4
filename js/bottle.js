@@ -29,7 +29,7 @@ function capSVG(kind,x,y,w,h,col,id){
 function wrapName(s,max){const w=s.split(' '),L=[];let c='';for(const x of w){if((c+' '+x).trim().length>max&&c){L.push(c);c=x}else c=(c+' '+x).trim()}if(c)L.push(c);return L.slice(0,3)}
 
 function bottle(p,h=200,cls=''){
-  if(p.img)return `<img class="bt ${cls}" src="${p.img}" alt="${xe(p.brand+' '+p.name)}" style="height:${h}px;width:${Math.round(h*.45)}px">`;
+  if(p.img)return `<img fetchpriority="low" class="bt ${cls}" src="${p.img}" alt="${xe(p.brand+' '+p.name)}" style="height:${h}px;width:${Math.round(h*.45)}px">`;
   const S=SHAPES[p.shape]||SHAPES.bordeaux,id=++_bid,gl=p.glass,clear=lum(gl)>.82;
   const edge=clear?mix(gl,'#7d8c95',.55):mix(gl,'#000000',.55);
   let out=`<defs><linearGradient id="g${id}" x1="0" x2="1"><stop offset="0" stop-color="${edge}"/><stop offset=".16" stop-color="${mix(gl,'#000000',clear?.04:.18)}"/><stop offset=".3" stop-color="${mix(gl,'#ffffff',clear?.5:.28)}"/><stop offset=".45" stop-color="${gl}"/><stop offset=".82" stop-color="${mix(gl,'#000000',clear?.08:.28)}"/><stop offset="1" stop-color="${edge}"/></linearGradient></defs>`;
@@ -65,5 +65,5 @@ function bottle(p,h=200,cls=''){
 function shelfBottle(p){
   const src=p.img||(CATALOG.some(c=>c.id===p.id)?`assets/bottles/${String(p.id).padStart(2,'0')}.webp`:'');
   if(!src)return bottle(p,300);
-  return `<img src="${src}" alt=""><span class="refl"><img src="${src}" alt=""></span>`;
+  return `<img fetchpriority="low" src="${src}" alt=""><span class="refl"><img fetchpriority="low" src="${src}" alt=""></span>`;
 }

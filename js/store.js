@@ -25,7 +25,7 @@ function bay(p,app){
   <div class="bact">${p.stock<=0?'<button class="btn ghost" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q}</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn ghost" data-act="add" data-id="${p.id}" aria-label="Add ${n}">Add</button>`}</div></li>`;
 }
 function shelf(title,sub,href,list){
-  return `<section class="shelfsec"><div class="shead"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}<a href="${href}">See all</a></div><ul class="shelf">${list.map(bay).join('')}</ul></section>`;
+  return `<section class="shelfsec"><div class="shead"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}<a href="${href}">See all</a></div><ul class="shelf">${list.map(p=>bay(p)).join('')}</ul></section>`;
 }
 
 /* ---------- home ---------- */
@@ -118,7 +118,7 @@ function renderGrid(){
   $('#rcount').textContent=none?'':ps.length+(ps.length===1?' product':' products');
   let all=0;for(const k in fcount){const n=fcount[k]();all+=n;$(`[data-cnt=${k}]`).textContent=n?`(${n})`:''}
   $('[data-cnt=all]').textContent=all?`(${all})`:'';$('#fclear').hidden=!all;
-  g.innerHTML=ps.length?`${s&&s.guess?`<p class="fnote">No exact match. These are the closest names.</p>`:''}<ul class="shelf">${ps.map(bay).join('')}</ul>`
+  g.innerHTML=ps.length?`${s&&s.guess?`<p class="fnote">No exact match. These are the closest names.</p>`:''}<ul class="shelf">${ps.map(p=>bay(p)).join('')}</ul>`
   :`<div class="none"><p>${none?'We could not find that one. Check the spelling, or call the store and ask.':'No bottle fits all of these filters.'}</p>${none?'<button class="btn" data-act="clearF" data-all="1">See all bottles</button><a class="btn ghost" href="tel:'+S.settings.phone.replace(/[^\d+]/g,'')+'">Call the store</a>':'<button class="btn" data-act="clearF">Clear filters</button>'}</div>${none?shelf('Staff picks','','#shop-staff',shown().filter(p=>p.stock>0&&p.tags.includes('staff')).slice(0,5)):''}`;
 }
 
@@ -425,11 +425,12 @@ function renderPage(){
   if(PAGE.startsWith('shop'))renderGrid();
   renderHeader();renderCart();
 }
+/* search drawer: this week's offers until someone types, then the bottles that match */
 function searchSugg(){
-  const q=$('#q').value.trim().toLowerCase(),box=$('#sugg');
-  if(q.length<2){box.hidden=true;return}
-  const r=search(q),ps=r.list.slice(0,6);
-  box.innerHTML=ps.length?(r.guess?'<p class="fnote">Did you mean</p>':'')+ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span style="width:28px;display:grid;place-items:center">${shelfBottle(p)}</span><span style="flex:1"><b class="sm">${esc(p.brand)} ${esc(p.name)}</b><br><span class="tiny muted">${esc(p.size)} · ${money(unit(p))} · ${stockTxt(p)}</span></span></button>`).join('')+`<button data-act="searchAll"><span class="sm" style="font-weight:600;color:var(--accTxt)">See all results for “${esc($('#q').value.trim())}”</span></button>`:`<div class="nohit"><p>No matches for “${esc($('#q').value.trim())}”</p><p>Try a kind of drink</p>${cats().map(c=>`<a href="#shop-${c.toLowerCase()}" data-act="find">${c}</a>`).join('')}</div>`;
+  const t=$('#q').value.trim(),box=$('#sugg'),typed=t.length>1,r=typed?search(t.toLowerCase()):{list:shown().filter(p=>p.stock>0&&dealFor(p))},ps=r.list.slice(0,6);
+  if(!typed&&!ps.length){box.hidden=true;return}
+  box.innerHTML=ps.length?`<p class="sgh">${!typed?'On offer this week':r.guess?'Did you mean':'Bottles that match'}</p><div class="sgs">${ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span class="sga">${shelfBottle(p)}</span><b>${esc(p.brand)}</b><span class="sgn">${esc(p.name)}</span><span class="sgp">${money(unit(p))}</span>${stockCls(p)!=='ok'?`<span class="sgn">${stockTxt(p)}</span>`:''}</button>`).join('')}</div>${typed?`<button class="btn gold" data-act="searchAll">See all results</button>`:''}`
+    :`<div class="nohit"><p>No matches for “${esc(t)}”</p><p>Try a kind of drink</p>${cats().map(c=>`<a href="#shop-${c.toLowerCase()}" data-act="find">${c}</a>`).join('')}</div>`;
   box.hidden=false;
 }
 A.sugg=el=>{setFind(false);$('#sugg').hidden=true;location.hash='p-'+el.dataset.id};
