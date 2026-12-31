@@ -60,3 +60,10 @@ function bottle(p,h=200,cls=''){
   }
   return `<svg class="bt ${cls}" viewBox="0 0 100 300" width="${Math.round(h/3)}" height="${h}" role="img" aria-label="${xe(p.brand+' '+p.name)}">${out}</svg>`;
 }
+
+/* Bottle for the carved shelf: admin photo, then assets/bottles, then the drawn bottle. */
+function shelfBottle(p){
+  const src=p.img||(CATALOG.some(c=>c.id===p.id)?`assets/bottles/${String(p.id).padStart(2,'0')}.webp`:'');
+  if(!src)return bottle(p,300);
+  return `<img src="${src}" alt=""><span class="refl"><img src="${src}" alt=""></span>`;
+}

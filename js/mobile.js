@@ -66,7 +66,7 @@ function renderSheet(fresh){
   const el=$('#asheet'),c=me(),ST=S.settings;let h='',title='',foot='';
   const sb=el.querySelector('.sb'),st=sb&&!fresh?sb.scrollTop:0;
   if(ASH.t==='prod'){const p=prod(ASH.id);if(!p)return;const d=dealFor(p),bn=S.loyalty.bonus[p.id]||0,u=unit(p),earn=Math.floor(u*S.loyalty.earn*(c?tierOf(c).mult:1))+bn;title=p.brand;
-    h=`<div style="background:radial-gradient(circle at 50% 75%,var(--paper2),var(--paper) 65%);border-radius:20px;display:grid;place-items:center;padding:20px 0">${bottle(p,p.shape==='can'?220:280)}</div>
+    h=`<div style="background:radial-gradient(circle at 50% 75%,var(--paper2),var(--paper) 65%);border-radius:var(--r);display:grid;place-items:center;padding:20px 0">${bottle(p,p.shape==='can'?220:280)}</div>
     <div class="row" style="margin-top:12px">${d?`<span class="tag">${dealTxt(d)}</span>`:''}${bn?`<span class="tag gold">+${bn} bonus pts</span>`:''}</div><h2 style="font-size:26px;margin:8px 0 4px">${esc(p.name)}</h2><span class="muted sm">${esc(p.size)} · ${p.abv}% · ${esc(p.origin)}</span>
     <div class="price" style="margin:8px 0"><b style="font-size:26px">${money(u)}</b>${d?`<s>${money(p.price)}</s>`:''}</div><span class="stk ${stockCls(p)}">${stockTxt(p)} · live</span>
     <p class="sm" style="margin:14px 0">${esc(p.desc)}</p><div class="notes">${p.notes.map(n=>`<span class="chip" style="min-height:30px;font-size:13px">${esc(n)}</span>`).join('')}</div>${p.cocktail?`<div class="cocktail sm"><b>Mix it</b><br>${esc(p.cocktail)}</div>`:''}<p class="sm" style="margin-top:14px">${ICON.star.replace(/22/g,'15').replace('<svg','<svg style="display:inline;vertical-align:-2px"')} Earn <b>${earn*APQ} points</b></p>`;
@@ -94,7 +94,7 @@ function renderSheet(fresh){
     ${o.items.map(it=>{const p=prod(it.id);return `<div class="li" style="padding:8px 0"><div class="th" style="width:44px;height:58px">${p?bottle(p,52):''}</div><div class="tx"><b>${esc(it.name)}</b><br><span class="muted">Qty ${it.qty}</span></div><b>${money(it.price*it.qty)}</b></div>`}).join('')}
     <div class="sum" style="margin-top:10px"><div class="tot"><span>Paid</span><span>${money(o.total)}</span></div></div>${o.cust?`<div class="redeem" style="margin-top:12px">${o.credited?`<b>+${o.earn} points earned</b>`:o.status==='Cancelled'?'No points on cancelled orders':`<b>${o.earn} points</b>&nbsp;arrive when it's ${o.method==='pickup'?'picked up':'delivered'}`}</div>`:''}`;
   }
-  el.innerHTML=`<div class="sh" style="cursor:grab;touch-action:none"><span style="position:absolute;top:40px;left:50%;transform:translateX(-50%);width:40px;height:5px;border-radius:5px;background:var(--line)"></span><button class="x" data-act="aClose" aria-label="Close">×</button><b style="flex:1;text-align:center;margin-right:44px">${esc(title)}</b></div><div class="sb">${h}</div>${foot?`<div class="sf">${foot}</div>`:''}`;
+  el.innerHTML=`<div class="sh" style="cursor:grab;touch-action:none"><span style="position:absolute;top:40px;left:50%;transform:translateX(-50%);width:40px;height:5px;border-radius:var(--r);background:var(--line)"></span><button class="x" data-act="aClose" aria-label="Close">×</button><b style="flex:1;text-align:center;margin-right:44px">${esc(title)}</b></div><div class="sb">${h}</div>${foot?`<div class="sf">${foot}</div>`:''}`;
   el.querySelector('.sb').scrollTop=st;
 }
 

@@ -5,11 +5,13 @@ let PAGE='home';
 /* ---------- header ---------- */
 function renderHeader(){
   const c=me();
-  $('#cartN').textContent=cartCount();
-  $('#acctLbl').textContent=c?c.name.split(' ')[0]:'Sign in';
-  $('#ptsChip').innerHTML=c?`${ICON.star}<span class="lbl">${c.points.toLocaleString()} pts</span>`:`${ICON.star}<span class="lbl">Rewards</span>`;
+  $('#cartN').textContent=cartCount()||'';
+  $$('.acctLbl').forEach(e=>e.textContent=c?c.name.split(' ')[0]:'Sign in');
+  $('#ptsChip').textContent=c?c.points.toLocaleString()+' pts':'Rewards';
   $$('.fmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.fmode));
   const ST=S.settings,f=S.fmode;
+  $('#hrsTxt').textContent='Open today '+hoursTxt();
+  $$('.catnav a').forEach(a=>a.setAttribute('aria-current',VIEW==='store'&&a.getAttribute('href')==='#'+PAGE?'page':'false'));
   $('#utilTxt').innerHTML=f==='pickup'?`Pickup at <b>${esc(ST.name)}</b>, ${esc(ST.address.split(',')[0])} · ${isOpen()?'Open now':'Closed now'}, ${hoursTxt()}`:f==='delivery'?`Delivery ${S.zip?'to <b>'+esc(S.zip)+'</b>':'in <b>about 1 hour</b>'} · free over ${money(ST.delivery.free)}`:`Shipping to <b>${ST.shipping.states.join(', ')}</b> · adult signature required`;
 }
 
@@ -17,52 +19,55 @@ function renderHeader(){
 function pcard(p){
   const d=dealFor(p),u=unit(p),bn=S.loyalty.bonus[p.id],q=inCart(p.id);
   const tags=['',bn?`<span class="tag gold">+${bn} bonus pts</span>`:'',p.tags.includes('new')?'<span class="tag soft">New</span>':'',p.tags.includes('staff')?'<span class="tag soft">Staff pick</span>':'',p.tags.includes('local')?'<span class="tag soft">Local</span>':''].filter(Boolean).slice(0,3).join('');
-  return `<article class="pc"><div class="tags">${tags}</div><a class="ph" href="#p-${p.id}" aria-label="${esc(p.brand+' '+p.name)}">${bottle(p,p.shape==='can'?160:190)}${d?saleTag(p,d):''}</a>
+  return `<article class="pc"><div class="tags">${tags}</div><a class="ph" href="#p-${p.id}" aria-label="${esc(p.brand+' '+p.name)}">${bottle(p,p.shape==='can'?160:190)}</a>
   <span class="brand">${esc(p.brand)}</span><h3><a href="#p-${p.id}">${esc(p.name)}</a></h3><span class="meta">${esc(p.size)} · ${esc(p.origin.split(',').pop().trim())}</span>
   <div class="price"><b>${money(u)}</b>${d?`<s>${money(p.price)}</s>`:''}</div><span class="stk ${stockCls(p)}">${stockTxt(p)}</span>
   <div class="pfoot">${p.stock<=0?'<button class="btn ghost block" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q} in cart</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn addb" data-act="add" data-id="${p.id}">Add to cart</button>`}</div></article>`;
 }
 
-/* ---------- home ---------- */
-function homePage(){
-  const ps=shown(),ST=S.settings,L=S.loyalty;
-  const line=[9,1,25,10,18,5,15,22,30].map(prod).filter(Boolean);
-  const bottles=ps.reduce((a,p)=>a+Math.max(0,p.stock),0);
-  const banner=S.deals.find(d=>d.banner&&dealStatus(d)==='Live');
-  const catTiles=[['Wine',1,5],['Whiskey',9,10],['Tequila',18,20],['Vodka',15,16],['Gin',25,26],['Rum',22,24],['Liqueur',27,29],['Beer',30,32],['Seltzer',33,34]];
-  const deals=ps.filter(p=>dealFor(p)&&p.stock>0),bonus=ps.filter(p=>L.bonus[p.id]&&p.stock>0),staff=ps.filter(p=>p.tags.includes('staff')),fresh=ps.filter(p=>p.tags.includes('new')||p.tags.includes('local'));
-  const tiers=[...L.tiers].sort((a,b)=>a.min-b.min);
-  return `
-  <section class="hero"><div class="wrap heroin">
-    <div><span class="pill" style="background:var(--card);box-shadow:var(--sh)">${ICON.live}<span data-live>${bottles.toLocaleString()} bottles on the shelf right now</span></span>
-      <h1 style="margin-top:18px">Lake Worth’s beer &amp; liquor store, now open online.</h1>
-      <p>See exactly what's on our shelves, live from the register. Order for 30-minute pickup, delivery in about an hour, or shipping, and earn points on every bottle.</p>
-      <div class="heroacts"><a class="btn gold" href="#shop">Shop all ${ps.length} products</a><a class="btn light" href="#weekly-ad">See this week's ad</a></div></div>
-    <div class="lineup" aria-hidden="true">${line.map((p,i)=>bottle(p,p.shape==='can'?190:[300,320,290,270,250,310,330,260,190][i])).join('')}</div>
-  </div></section>
-  <section class="trust"><div class="wrap">
-    <div>${ICON.pickup}<span><b>Pickup in ${ST.pickupMins} min</b><br><span class="muted">In store or curbside</span></span></div>
-    <div>${ICON.delivery}<span><b>Delivery in about 1 hour</b><br><span class="muted">${ST.delivery.zips.length} nearby ZIP codes</span></span></div>
-    <div>${ICON.star}<span><b>Earn ${L.earn} pt per $1</b><br><span class="muted">${L.redeemPts} pts = ${money(L.redeemVal)} off</span></span></div>
-    <div>${ICON.id}<span><b>21+ only</b><br><span class="muted">ID checked at pickup and delivery</span></span></div>
-  </div></section>
-  ${banner?(()=>{const bp=ps.filter(p=>dealFor(p)===banner).slice(0,4);return `<section class="sec" style="padding-bottom:0"><div class="wrap"><div class="band"><div><span class="tag gold">Ends ${new Date(banner.end+'T12:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</span><h2 style="margin:12px 0 8px">${esc(banner.name)}: ${dealTxt(banner)} ${esc(targetName(banner.target).replace('All ','all ').toLowerCase())}</h2><p>Discount comes off automatically, online and in the app.</p><a class="btn gold" href="#shop-deals" style="margin-top:8px">Shop the deal</a></div><div class="lineup" style="padding-top:10px">${bp.map(p=>bottle(p,220)).join('')}</div></div></div></section>`})():''}
-  <section class="sec"><div class="wrap"><div class="sech"><h2>Shop by category</h2><a href="#shop">View everything</a></div>
-    <div class="cats">${catTiles.map(([c,a,b])=>`<a class="cat" href="#shop-${c.toLowerCase()}"><span class="bs">${[a,b].map(prod).filter(Boolean).map(p=>bottle(p,p.shape==='can'?96:118)).join('')}</span><b>${c}</b><span class="tiny muted">${ps.filter(p=>p.cat===c).length} items</span></a>`).join('')}</div></div></section>
-  ${row("This week's deals",'#shop-deals',deals)}
-  ${row('Earn bonus points','#shop-bonus',bonus,'Extra points on top of your usual rate, set by the store.')}
-  <section class="sec" style="padding-top:10px"><div class="wrap"><div class="band"><div><h2>Store Rewards</h2><p style="font-size:17px">Earn ${L.earn} point for every $1 you spend online, in the app or at the register. Every ${L.redeemPts} points takes ${money(L.redeemVal)} off your next order, and you earn faster as you climb tiers.</p><div class="row" style="margin-top:16px"><a class="btn gold" href="#account">${me()?'See my points':'Join free, get '+L.welcome+' points'}</a></div></div>
-    <div class="tiers">${tiers.map(t=>`<div class="tier"><span class="tiny muted">${t.min?t.min.toLocaleString()+'+ pts':'Start here'}</span><b>${esc(t.name)}</b><span class="sm">${t.mult}× points</span></div>`).join('')}</div></div></div></section>
-  ${row('Staff picks','#shop-staff',staff,'Bottles our team keeps reaching for.')}
-  <section class="sec" style="padding-top:0"><div class="wrap"><div class="sech"><h2>How ordering works</h2></div><div class="steps3">
-    <div><b class="n">1</b><h3 style="font-size:19px;margin-bottom:6px">Shop the live shelf</h3><p class="muted" style="margin:0">Stock updates from our register in real time, so what you see is what we have.</p></div>
-    <div><b class="n">2</b><h3 style="font-size:19px;margin-bottom:6px">Pick pickup, delivery or shipping</h3><p class="muted" style="margin:0">Choose a time that suits you. Pay securely with card, Apple Pay or Google Pay.</p></div>
-    <div><b class="n">3</b><h3 style="font-size:19px;margin-bottom:6px">Show ID and enjoy</h3><p class="muted" style="margin:0">We check ID at handover. Your points land as soon as the order is complete.</p></div></div></div></section>
-  ${row('New and local','#shop-new',fresh)}`;
+/* ---------- carved shelf ---------- */
+/* One product in a bay. The picture behind each row is drawn in css/style.css. */
+function bay(p){
+  const d=dealFor(p),u=unit(p),q=inCart(p.id),n=esc(p.brand+' '+p.name);
+  return `<li class="bay"><a class="niche" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>
+  <h3><a href="#p-${p.id}">${esc(p.brand)}</a></h3><b class="plaque${d?' sale':''}">${money(u)}</b><p>${esc(p.name)}</p><p>${esc(p.size)}</p>
+  ${d?`<p class="hot">Usually ${money(p.price)}</p>`:''}${p.stock<=0?'':p.stock<=p.low?`<p class="hot">${stockTxt(p)}</p>`:'<p>In stock</p>'}
+  <div class="bact">${p.stock<=0?'<button class="btn ghost" disabled>Sold out</button>':q?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${q}</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn ghost" data-act="add" data-id="${p.id}" aria-label="Add ${n}">Add</button>`}</div></li>`;
 }
-function row(title,href,list,sub){
-  if(!list.length)return'';
-  return `<section class="sec" style="padding-top:10px"><div class="wrap"><div class="sech"><div><h2>${title}</h2>${sub?`<p class="muted" style="margin:6px 0 0">${sub}</p>`:''}</div><a href="${href}">See all</a></div><div class="hrow">${list.map(pcard).join('')}</div></div></section>`;
+function shelf(title,sub,href,list){
+  return `<section class="shelfsec"><div class="shead"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}<a href="${href}">See all</a></div><ul class="shelf">${list.map(bay).join('')}</ul></section>`;
+}
+
+/* ---------- home ---------- */
+/* i18n.js loads last, so read the language from the page, not from PREF. */
+const LOC=()=>document.documentElement.lang==='es'?'es-US':'en-US';
+/* The dark wood wall: one bottle in a lit niche. Offer = featured deal, else any deal, else a plain pick. */
+const firstLine=t=>(t.match(/^.*?[.!](?= |$)/)||[t])[0];
+const buyBtn=(p,cls,label)=>inCart(p.id)?`<div class="qtyc"><button data-act="dec" data-id="${p.id}" aria-label="One less">−</button><b>${inCart(p.id)}</b><button data-act="inc" data-id="${p.id}" aria-label="One more">+</button></div>`:`<button class="btn ${cls}" data-act="add" data-id="${p.id}" aria-label="Add ${esc(p.brand+' '+p.name)}">${label}</button>`;
+function dealWall(){
+  const ps=shown().filter(p=>p.stock>0),on=ps.filter(dealFor),p=on.find(p=>dealFor(p).banner)||on[0]||ps[0];
+  if(!p)return'';
+  const d=dealFor(p),all=d&&d.target.startsWith('cat:');
+  const till=d&&(d.end<=addDays(today(),7)?'this week':'until '+new Date(d.end+'T12:00').toLocaleDateString(LOC(),{month:'long',day:'numeric'}));
+  /* the gleam plays once as the page opens, not on every 20-second refresh */
+  const cut=!p.img&&shelfBottle(p).match(/src="([^"]+)"/);
+  return `<section class="deal${performance.now()<2500?' first':''}"><div class="alcove"><a class="niche" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}${cut?`<span class="gleam" style="--b:url(${new URL(cut[1],document.baseURI)})"></span>`:''}</a></div>
+  <div class="dtext"><h1><span>${d?"Today's deal:":"Today's pick:"}</span> <a href="#p-${p.id}">${esc(p.brand)}</a></h1>
+    <p class="dprice"><b>${money(unit(p))}</b>${d?` <span>Usually ${money(p.price)}</span>`:''}</p>
+    <p class="dsay"><span>${esc(firstLine(p.desc))}</span>${all?` <span class="dall">${esc(`All ${p.cat.toLowerCase()} is ${dealTxt(d)} ${till}.`)}</span>`:''}</p>
+    ${buyBtn(p,'gold','Add to cart')}</div></section>`;
+}
+/* Five for a home shelf: the chosen ids first, then others that fit, so a sold-out or hidden bottle leaves no gap. */
+const five=(ids,fits)=>[...new Set([...ids.map(prod),...shown()])].filter(p=>p&&p.visible!==false&&p.stock>0&&fits(p)).slice(0,5);
+function homePage(){
+  const ps=shown(),top=five([8,10,16,26,28],p=>p.price>=29),low=five([6,1,5,24,7],p=>unit(p)<20);
+  const mood=[['Wine',6],['Whiskey',12],['Vodka',16],['Tequila',18],['Rum',22],['Gin',26],['Liqueur',29],['Beer',30]].map(([c,id])=>[c,ps.find(p=>p.id===id)||ps.find(p=>p.cat===c)]).filter(m=>m[1]);
+  const live=S.deals.filter(d=>dealStatus(d)==='Live'&&ps.some(p=>dealFor(p)===d)),day=t=>new Date(t+'T12:00').toLocaleDateString(LOC(),{month:'short',day:'numeric'});
+  return `${dealWall()}
+  ${top.length?shelf('The top shelf','Special bottles, for gifts and good nights','#shop-spirits',top):''}
+  <section class="mood"><h2>What are you in the mood for?</h2><div class="moods">${mood.map(([c,p])=>`<a href="#shop-${c.toLowerCase()}"><b>${c}</b><span class="peek" aria-hidden="true">${shelfBottle(p)}</span></a>`).join('')}</div></section>
+  ${low.length?shelf('Under $20','Good bottles, small prices','#shop-under-20',low):''}
+  ${live.length?`<section class="adline"><div class="shead"><h2>This week's ad</h2><a href="#weekly-ad">See the weekly ad</a></div><ul>${live.map(d=>`<li><b>${dealTxt(d)}</b><span>${esc(targetName(d.target))}</span><span>Ends ${day(d.end)}</span></li>`).join('')}</ul></section>`:''}`;
 }
 
 /* ---------- shop ---------- */
@@ -74,7 +79,7 @@ function setShopFromRoute(r){
   if(c)F.cats=[c];
   else if(k==='wine')F.cats=GROUPS.Wine;else if(k==='spirits')F.cats=GROUPS.Spirits;else if(k==='beer-seltzer')F.cats=GROUPS['Beer & Seltzer'];
   else if(k==='deals'){F.deal=true;F.title="This week's deals"}else if(k==='bonus'){F.bonus=true;F.title='Bonus points items'}
-  else if(k==='staff'){F.staff=true;F.title='Staff picks'}else if(k==='new'){F.fresh=true;F.title='New and local'}
+  else if(k==='staff'){F.staff=true;F.title='Staff picks'}else if(k==='under-20'){F.price='a';F.title='Under $20'}else if(k==='new'){F.fresh=true;F.title='New and local'}
 }
 function filtered(){
   const q=F.q.trim().toLowerCase();
@@ -109,31 +114,32 @@ function renderGrid(){
 
 /* ---------- product ---------- */
 let PQ=1;
+/* shortcut: one food line per kind of drink, add a field in admin if the store wants its own per bottle */
+const FOOD=[[/Cabernet|Pinot|Malbec/,'Steak, burgers and aged cheese.'],[/Rosé/,'Shrimp, salads and soft cheese.'],[/Prosecco|Champagne/,'Oysters, fried chicken and salty snacks.'],[/Wine/,'Grilled fish, chicken and creamy pasta.'],[/Whiskey/,'Barbecue, smoked meats and dark chocolate.'],[/Vodka/,'Smoked salmon, olives and pickles.'],[/Tequila/,'Tacos, ceviche and grilled corn.'],[/Rum/,'Jerk chicken, grilled pineapple and coconut desserts.'],[/Gin/,'Oysters, cucumber salad and soft cheese.'],[/Liqueur/,'Ice cream, coffee and chocolate cake.'],[/Beer/,'Burgers, wings and pizza.'],[/Seltzer/,'Fish tacos, chips and salsa.']];
 function productPage(id){
   const p=prod(id);if(!p)return `<div class="wrap empty"><h2>Product not found</h2><a class="btn" href="#shop">Back to shop</a></div>`;
   const d=dealFor(p),u=unit(p),c=me(),bn=S.loyalty.bonus[p.id]||0,mult=c?tierOf(c).mult:1,earn=Math.floor(u*S.loyalty.earn*mult)+bn,ST=S.settings,q=inCart(p.id);
-  const rel=shown().filter(x=>x.cat===p.cat&&x.id!==p.id).concat(shown().filter(x=>groupOf(x.cat)===groupOf(p.cat)&&x.cat!==p.cat)).slice(0,8);
+  const rel=shown().filter(x=>x.cat===p.cat&&x.id!==p.id).concat(shown().filter(x=>groupOf(x.cat)===groupOf(p.cat)&&x.cat!==p.cat)).sort((a,b)=>(a.stock<=0)-(b.stock<=0)).slice(0,5);
+  const food=FOOD.find(([re])=>re.test(p.cat==='Wine'?p.name+' Wine':p.cat));
   if(PQ>Math.max(1,p.stock-q))PQ=Math.max(1,p.stock-q);
   return `<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#shop-${p.cat.toLowerCase()}">${esc(p.cat)}</a> / ${esc(p.brand)} ${esc(p.name)}</div>
-  <div class="pdp"><div class="stage" style="position:relative">${bottle(p,p.shape==='can'?360:470)}${d?saleTag(p,d,true):''}</div>
-  <div><div class="row">${d?`<span class="tag">${esc(d.name)} · ${dealTxt(d)}</span>`:''}${bn?`<span class="tag gold">+${bn} bonus points</span>`:''}${p.tags.includes('staff')?'<span class="tag soft">Staff pick</span>':''}</div>
-    <div class="muted" style="margin-top:14px;font-weight:700">${esc(p.brand)}</div><h1>${esc(p.name)}</h1>
-    <div class="price"><b style="font-size:32px">${money(u)}</b>${d?`<s style="font-size:17px">${money(p.price)}</s><span class="tag ok">Save ${money(p.price-u)}</span>`:''}</div>
-    ${d?`<p class="sm muted" style="margin:4px 0 0">Deal ends ${new Date(d.end+'T12:00').toLocaleDateString(undefined,{month:'long',day:'numeric'})}</p>`:''}
-    <div class="facts"><div><span class="muted">Size</span><b>${esc(p.size)}</b></div><div><span class="muted">Alcohol</span><b>${p.abv}% ABV</b></div><div><span class="muted">From</span><b>${esc(p.origin)}</b></div></div>
-    <div class="buy"><div class="row between"><span class="stk ${stockCls(p)}" style="font-size:15px">${stockTxt(p)} at ${esc(ST.name)}</span><span class="pill">${ICON.live}Live from the register</span></div>
-      ${p.stock>0?`<div class="row" style="flex-wrap:nowrap"><div class="qty" style="min-height:48px"><button data-act="pq" data-n="-1" aria-label="Fewer">−</button><b>${PQ}</b><button data-act="pq" data-n="1" aria-label="More">+</button></div><button class="btn gold" style="flex:1;min-height:50px" data-act="addPQ" data-id="${p.id}">Add to cart · ${money(u*PQ)}</button></div>${q?`<span class="sm muted">${q} already in your cart · <button class="link" data-act="openCart">View cart</button></span>`:''}`:'<button class="btn ghost block" disabled>Sold out for now</button>'}
-      <div class="row sm" style="gap:8px">${ICON.star}<span>Earn <b>${earn*PQ} points</b>${bn?` (includes ${bn*PQ} bonus)`:''}${c?'':` · <button class="link" data-act="signInModal">sign in</button> to collect`}</span></div>
-      <div class="ful">
-        <div>${ICON.pickup}<span><b>Pickup</b>: ${p.stock>0?(isOpen()?`ready in about ${ST.pickupMins} minutes`:'ready tomorrow from '+hr(ST.open)):'unavailable'}</span></div>
-        ${ST.delivery.on?`<div>${ICON.delivery}<span><b>Delivery</b>: ${p.stock>0?'today in about an hour to '+ST.delivery.zips.length+' nearby ZIP codes':'unavailable'}</span></div>`:''}
-        ${ST.shipping.on?`<div>${ICON.shipping}<span><b>Shipping</b>: ships in 1 to 2 business days to ${ST.shipping.states.join(', ')}</span></div>`:''}
-      </div></div>
-    <h3 style="font-size:20px;margin:24px 0 8px">About this ${p.cat==='Beer'||p.cat==='Seltzer'?'pack':'bottle'}</h3><p style="margin:0 0 14px">${esc(p.desc)}</p>
-    <h4 style="font-size:15px;margin-bottom:8px">Tasting notes</h4><div class="notes">${p.notes.map(n=>`<span class="chip" style="min-height:34px">${esc(n)}</span>`).join('')}</div>
-    ${p.cocktail?`<div class="cocktail"><b>Mix it</b><p style="margin:6px 0 0">${esc(p.cocktail)}</p></div>`:''}
-  </div></div>
-  ${rel.length?`<div class="sech"><h2>You might also like</h2></div><div class="hrow" style="margin-bottom:50px">${rel.map(pcard).join('')}</div>`:''}</div>`;
+  <div class="pdp"><div class="stage"><div class="alcove"><div class="niche" aria-hidden="true">${shelfBottle(p)}</div></div></div>
+  <div class="pinfo"><h1>${esc(p.brand)}</h1><p class="pname">${esc(p.name)}</p><p class="muted">${esc(p.size)}</p>
+    <p class="pprice"><b${d?' class="sale"':''}>${money(u)}</b>${d?` <span class="hot">Usually ${money(p.price)}</span>`:''}</p>
+    ${d?`<p class="muted"><span>${esc(d.name)}</span>. <span>Deal ends ${new Date(d.end+'T12:00').toLocaleDateString(LOC(),{month:'long',day:'numeric'})}</span></p>`:''}
+    <p class="pstock ${stockCls(p)}">${stockTxt(p)} at ${esc(ST.name)}</p>
+    ${p.stock>0?`<div class="pbuy"><div class="qty"><button data-act="pq" data-n="-1" aria-label="Fewer">−</button><b>${PQ}</b><button data-act="pq" data-n="1" aria-label="More">+</button></div><button class="btn gold" data-act="addPQ" data-id="${p.id}">Add to cart · ${money(u*PQ)}</button></div>${q?`<p class="sm muted">${q} already in your cart · <button class="link" data-act="openCart">View cart</button></p>`:''}`:'<div class="pbuy"><button class="btn ghost" disabled>Sold out for now</button></div>'}
+    <p class="sm">Earn <b>${earn*PQ} points</b>${bn?` (includes ${bn*PQ} bonus)`:''}${c?'':` · <button class="link" data-act="signInModal">sign in</button> to collect`}</p>
+    <div class="ful">
+      <div>${ICON.pickup}<span><b>Pickup</b>: ${p.stock>0?(isOpen()?`ready in about ${ST.pickupMins} minutes`:'ready tomorrow from '+hr(ST.open)):'unavailable'}</span></div>
+      ${ST.delivery.on?`<div>${ICON.delivery}<span><b>Delivery</b>: ${p.stock>0?'today in about an hour to '+ST.delivery.zips.length+' nearby ZIP codes':'unavailable'}</span></div>`:''}
+      ${ST.shipping.on?`<div>${ICON.shipping}<span><b>Shipping</b>: ships in 1 to 2 business days to ${ST.shipping.states.join(', ')}</span></div>`:''}
+    </div></div></div>
+  <div class="pmore"><section><h2>Taste</h2><p>${esc(p.desc)}</p><p class="notes">${p.notes.map(n=>`<span>${esc(n)}</span>`).join('')}</p></section>
+    ${food?`<section><h2>Good with</h2><p>${food[1]}</p></section>`:''}
+    ${p.cocktail?`<section><h2>Mix it</h2><p>${esc(p.cocktail)}</p></section>`:''}
+    <section><h2>Details</h2><dl><dt>Alcohol</dt><dd>${p.abv}% ABV</dd><dt>From</dt><dd>${esc(p.origin)}</dd></dl>${p.tags.includes('staff')?'<p>Staff pick</p>':''}</section></div></div>
+  ${rel.length?shelf('You might also like','','#shop-'+p.cat.toLowerCase(),rel):''}`;
 }
 
 /* ---------- cart drawer ---------- */
@@ -182,7 +188,7 @@ function checkoutPage(){
     <div class="cobox"><h2><span class="n">1</span>How would you like it?</h2>
       <div class="seg">${[['pickup','Pickup','Free · ~'+ST.pickupMins+' min'],['delivery','Delivery',money(ST.delivery.fee)+' · free over $'+ST.delivery.free],['shipping','Shipping',money(ST.shipping.fee)+' · 1–2 days']].map(([k,t,s])=>`<button data-act="coM" data-m="${k}" class="${m===k?'on':''}" ${(k==='delivery'&&!ST.delivery.on)||(k==='shipping'&&!ST.shipping.on)?'disabled':''}>${ICON[k]}${t}<small>${s}</small></button>`).join('')}</div>
       <div style="margin-top:18px;display:grid;gap:14px">
-      ${m==='pickup'?`<div class="row" style="background:var(--paper);border-radius:14px;padding:14px;align-items:flex-start;flex-wrap:nowrap">${ICON.pickup}<div><b>${esc(ST.name)}</b><br><span class="sm muted">${esc(ST.address)} · ${esc(ST.phone)}<br>Open today ${hoursTxt()}</span></div></div>
+      ${m==='pickup'?`<div class="row" style="background:var(--paper);border-radius:var(--r);padding:14px;align-items:flex-start;flex-wrap:nowrap">${ICON.pickup}<div><b>${esc(ST.name)}</b><br><span class="sm muted">${esc(ST.address)} · ${esc(ST.phone)}<br>Open today ${hoursTxt()}</span></div></div>
         <div><b class="sm">Pickup time</b><div class="slots" style="margin-top:8px">${sl.map(s=>`<button data-act="coSlot" data-v="${esc(s.id)}" class="${CO.slot===s.id?'on':''}">${esc(s.sub==='Today'?s.label:s.id==='ASAP'?'ASAP · '+s.sub.replace('Ready in ',''):s.id)}</button>`).join('')}</div></div>
         ${ST.curbside?`<label class="chk"><input type="checkbox" id="coCurb" ${CO.curbside?'checked':''}>Curbside: bring it out to my car</label>`:''}`:''}
       ${m==='delivery'?`<div class="fg"><label class="f" style="grid-column:1/-1">Street address<input id="coAddr" value="${esc(CO.addr)}" autocomplete="street-address" placeholder="118 Palm Ridge Lane"></label><label class="f">ZIP code<input id="coZip" value="${esc(CO.zip)}" inputmode="numeric" maxlength="5" placeholder="33463"></label><div style="align-self:end;padding-bottom:12px" class="sm">${CO.zip.length===5?(zipOk?`<b style="color:var(--ok)">${ICON.check} We deliver to ${esc(CO.zip)}</b>`:`<b style="color:var(--bad)">Sorry, we don't deliver to ${esc(CO.zip)} yet.</b> Try pickup or shipping.`):`<span class="muted">We deliver to ${ST.delivery.zips.join(', ')}</span>`}</div></div>${er('addr')}
@@ -200,7 +206,7 @@ function checkoutPage(){
     <div class="cobox"><h2><span class="n">3</span>Payment</h2>
       <div class="paybtns" style="margin-bottom:14px"><button style="background:#000;color:#fff" data-act="quickPay" data-v="Apple Pay">Apple Pay</button><button style="background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)" data-act="quickPay" data-v="Google Pay">Google Pay</button></div>
       <div class="row tiny muted" style="justify-content:center;margin-bottom:12px">or pay with card</div>
-      ${c&&c.card?`<label class="chk" style="background:var(--paper);border-radius:12px;padding:10px 14px;margin-bottom:10px"><input type="radio" name="pay" data-act="coPay" value="saved" ${CO.pay==='saved'?'checked':''}><b>Visa ending ${c.card}</b><span class="muted sm">saved card</span></label><label class="chk" style="margin-bottom:10px;padding:0 14px"><input type="radio" name="pay" data-act="coPay" value="card" ${CO.pay==='card'?'checked':''}>Use a different card</label>`:''}
+      ${c&&c.card?`<label class="chk" style="background:var(--paper);border-radius:var(--r);padding:10px 14px;margin-bottom:10px"><input type="radio" name="pay" data-act="coPay" value="saved" ${CO.pay==='saved'?'checked':''}><b>Visa ending ${c.card}</b><span class="muted sm">saved card</span></label><label class="chk" style="margin-bottom:10px;padding:0 14px"><input type="radio" name="pay" data-act="coPay" value="card" ${CO.pay==='card'?'checked':''}>Use a different card</label>`:''}
       ${CO.pay==='card'||!c?`<div class="card-el"><div class="row between"><b class="sm">Card details</b><span class="lock">${ICON.lock}Secured by Stripe · simulated</span></div>
         <label class="f">Card number<input id="cNum" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" value="${esc(CO.card)}"></label>
         <div class="r3"><label class="f">Expiry<input id="cExp" placeholder="MM / YY" autocomplete="cc-exp" value="${esc(CO.exp)}"></label><label class="f">CVC<input id="cCvc" inputmode="numeric" placeholder="123" value="${esc(CO.cvc)}"></label><label class="f">ZIP<input id="cZip" inputmode="numeric" placeholder="33463" value="${esc(CO.cz)}"></label></div>
@@ -270,7 +276,7 @@ function orderPage(num){
     <div class="grid2" style="margin-top:20px;align-items:start">
       <div class="cobox"><h2>Status</h2>${o.status==='Cancelled'?`<p>This order was cancelled and refunded${o.ptsUsed?'. Your '+o.ptsUsed+' points are back in your account':''}.</p>`:`<div class="track">${fl.map((s,k)=>`<div class="${k<=i?'on':''} ${k===i?'cur':''}"><i>${k<=i?ICON.check:k+1}</i><span><b>${esc(custStatus(o,s))}</b><br><span class="sm muted">${k<=i?when(s)+' · ':''}${k===i||k===i+1?esc(blurb[s]):''}</span></span></div>`).join('')}</div>`}
         ${o.method==='pickup'&&o.status==='Ready for pickup'&&o.curbside?`<button class="btn gold block" data-act="here" data-id="${esc(o.id)}">I'm here</button>`:''}
-        <div class="row sm" style="background:var(--paper);border-radius:12px;padding:12px;flex-wrap:nowrap;margin-top:10px">${ICON[o.method]}<span>${o.method==='pickup'?`<b>${o.curbside?'Curbside pickup':'In-store pickup'}</b> · ${esc(o.slot)}<br>${esc(ST.address)}`:o.method==='delivery'?`<b>Delivery</b> · ${esc(o.slot)}<br>${esc(o.addr)}`:`<b>Shipping</b> · ${esc(o.slot)}<br>${esc(o.addr)}`}</span></div>
+        <div class="row sm" style="background:var(--paper);border-radius:var(--r);padding:12px;flex-wrap:nowrap;margin-top:10px">${ICON[o.method]}<span>${o.method==='pickup'?`<b>${o.curbside?'Curbside pickup':'In-store pickup'}</b> · ${esc(o.slot)}<br>${esc(ST.address)}`:o.method==='delivery'?`<b>Delivery</b> · ${esc(o.slot)}<br>${esc(o.addr)}`:`<b>Shipping</b> · ${esc(o.slot)}<br>${esc(o.addr)}`}</span></div>
         <p class="sm muted" style="margin:12px 0 0">${ICON.id.replace('width="22" height="22"','width="16" height="16" style="display:inline;vertical-align:-3px"')} Valid 21+ photo ID required at handover.</p></div>
       <div class="cobox"><h2>Items</h2>${o.items.map(it=>{const p=prod(it.id);return `<div class="li" style="padding:10px 0"><div class="th" style="width:46px;height:60px">${p?bottle(p,56):''}</div><div class="tx"><b>${esc(it.name)}</b><br><span class="muted">Qty ${it.qty}</span></div><b>${money(it.price*it.qty)}</b></div>`}).join('')}
         <div class="sum" style="margin-top:12px"><div><span>Subtotal</span><span>${money(o.sub)}</span></div>${o.pv?`<div class="g"><span>Points (${o.ptsUsed})</span><span>−${money(o.pv)}</span></div>`:''}${o.fee?`<div><span>Fee</span><span>${money(o.fee)}</span></div>`:''}${o.tip?`<div><span>Tip</span><span>${money(o.tip)}</span></div>`:''}<div><span>Tax</span><span>${money(o.tax)}</span></div><div class="tot"><span>Paid</span><span>${money(o.total)}</span></div></div>
@@ -337,16 +343,15 @@ function searchSugg(){
   const q=$('#q').value.trim().toLowerCase(),box=$('#sugg');
   if(q.length<2){box.hidden=true;return}
   const ps=shown().filter(p=>(p.brand+' '+p.name+' '+p.cat).toLowerCase().includes(q)).slice(0,6);
-  box.innerHTML=ps.length?ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span style="width:28px;display:grid;place-items:center">${bottle(p,48)}</span><span style="flex:1"><b class="sm">${esc(p.brand)} ${esc(p.name)}</b><br><span class="tiny muted">${esc(p.size)} · ${money(unit(p))} · ${stockTxt(p)}</span></span></button>`).join('')+`<button data-act="searchAll"><span class="sm" style="font-weight:600;color:var(--accTxt)">See all results for “${esc($('#q').value.trim())}”</span></button>`:`<div style="padding:16px" class="sm muted">No matches for “${esc($('#q').value.trim())}”</div>`;
+  box.innerHTML=ps.length?ps.map(p=>`<button data-act="sugg" data-id="${p.id}"><span style="width:28px;display:grid;place-items:center">${shelfBottle(p)}</span><span style="flex:1"><b class="sm">${esc(p.brand)} ${esc(p.name)}</b><br><span class="tiny muted">${esc(p.size)} · ${money(unit(p))} · ${stockTxt(p)}</span></span></button>`).join('')+`<button data-act="searchAll"><span class="sm" style="font-weight:600;color:var(--accTxt)">See all results for “${esc($('#q').value.trim())}”</span></button>`:`<div style="padding:16px" class="sm muted">No matches for “${esc($('#q').value.trim())}”</div>`;
   box.hidden=false;
 }
-A.sugg=el=>{$('#sugg').hidden=true;location.hash='p-'+el.dataset.id};
-A.searchAll=()=>{F.q=$('#q').value.trim();$('#sugg').hidden=true;F.cats=[];F.title='';if(location.hash!=='#shop')location.hash='shop';else renderPage()};
+A.sugg=el=>{setFind(false);$('#sugg').hidden=true;location.hash='p-'+el.dataset.id};
+A.searchAll=()=>{setFind(false);F.q=$('#q').value.trim();$('#sugg').hidden=true;F.cats=[];F.title='';if(location.hash!=='#shop')location.hash='shop';else renderPage()};
 
 /* ---------- deal labels + weekly ad ---------- */
-function saleTag(p,d,big){const u=unit(p);return `<span class="saletag${big?' big':''}"><b>SALE</b><span class="st-save">Save ${money(p.price-u)}</span><span class="st-name">${esc(d.name)}</span></span>`}
 function weeklyAd(){
-  const t=today(),wkEnd=addDays(t,6),fmt=s=>new Date(s+'T12:00').toLocaleDateString(PREF&&PREF.lang==='es'?'es-US':undefined,{month:'short',day:'numeric'});
+  const t=today(),wkEnd=addDays(t,6),fmt=s=>new Date(s+'T12:00').toLocaleDateString(LOC(),{month:'short',day:'numeric'});
   const live=S.deals.filter(d=>dealStatus(d)==='Live'),soon=S.deals.filter(d=>dealStatus(d)==='Scheduled');
   const items=d=>shown().filter(p=>dealFor(p)===d);
   const L=S.loyalty,bon=shown().filter(p=>L.bonus[p.id]);

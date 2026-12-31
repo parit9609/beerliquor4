@@ -8,6 +8,19 @@ asheet=Sheet($('#asheet'),{axis:'y',grab:'.sh',onClosed:()=>{ASH=null;ACO=null;r
 A.openCart=()=>{if(VIEW==='app'){openSheet({t:'cart'});return}cartSheet.show();renderCart();setTimeout(()=>$('#closeCart').focus({preventScroll:true}),30)};
 A.closeCart=()=>cartSheet.hide();
 A.closeModal=()=>closeModal();
+let menuFrom=null;
+function setMenu(open,from){
+  $('#menu').classList.toggle('open',open);
+  if(open){menuFrom=from;setFind(false)}
+  $$('[aria-controls=menu]').forEach(b=>b.setAttribute('aria-expanded',open&&b===from));
+  if(open)$('#menu button').focus({preventScroll:true});
+}
+A.menu=el=>setMenu(!$('#menu').classList.contains('open')||menuFrom!==el,el);
+function setFind(open){
+  $('#find').hidden=!open;$('#findBtn').setAttribute('aria-expanded',open);
+  if(open){setMenu(false);$('#q').focus()}else $('#sugg').hidden=true;
+}
+A.find=()=>setFind($('#find').hidden);
 A.clearQ=()=>{F.q='';$('#q').value=''};
 A.fmode=el=>{S.fmode=el.dataset.m;if(CO)CO.method=S.fmode;save();refresh()};
 
@@ -23,6 +36,7 @@ function route(){
   const h=(location.hash.slice(1)||'home');
   const prevView=VIEW;
   if(h==='app')VIEW='app';else if(h.startsWith('admin'))VIEW='admin';else VIEW='store';
+  document.body.dataset.view=VIEW;setMenu(false);setFind(false);
   $$('.view').forEach(v=>v.hidden=v.id!=='v-'+VIEW);
   $$('.views a').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW));
   $('#chrome').hidden=VIEW!=='store';$('#fmodeBar').hidden=VIEW==='admin';$('#utilTxt').hidden=VIEW!=='store';
@@ -42,13 +56,16 @@ function route(){
 function ageGate(){
   openModal(`<div style="text-align:center;padding:6px" data-locked="1"><svg width="58" height="58" viewBox="0 0 34 34" style="margin:0 auto 14px" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5C3311"/><rect x="14" y="5" width="6" height="7" rx="1.5" fill="#D1A450"/><path d="M13 12h8l3 5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 10 28V17z" fill="#FFF5E1"/><rect x="12" y="18" width="10" height="6" rx="1" fill="#D1A450"/></svg><h2 style="font-size:28px;margin-bottom:8px">Welcome to Beer &amp; Liquor Store</h2><p class="muted" style="margin:0 0 20px">You must be of legal drinking age to enter. Are you 21 or older?</p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="ageNo">No, I'm not</button><button class="btn gold" data-act="ageYes">Yes, I'm 21+</button></div><p class="err" id="ageErr" style="margin-top:14px"></p><p class="tiny muted" style="margin:10px 0 0">We'll also check your ID at pickup or delivery.</p></div>`,440);
 }
-A.ageYes=()=>{S.ageOk=true;save();closeModal()};
+A.ageYes=()=>{S.ageOk=true;save();closeModal();const d=$('.deal');if(d)d.classList.add('first')};
 A.ageNo=()=>{$('#ageErr').textContent='Sorry, you need to be 21 or older to shop with us. Come back soon!'};
 
 /* ---------- events ---------- */
+$('#menu').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('#menu,[data-act=menu]'))setMenu(false)});
+$('#find').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('#find,[data-act=find]'))setFind(false)});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
-  if(!e.target.closest('.search'))$('#sugg').hidden=true;
+  if(!e.target.closest('.search,[data-act=find]'))setFind(false);
+  if(!e.target.closest('#menu,[data-act=menu]')||e.target.closest('#menu a'))setMenu(false);
   if(e.target===$('#ov'))return A.closeCart();
   if(e.target===$('#ov2')){if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();return}
   if(e.target===$('#modal')&&!$('#mbox [data-locked]'))return closeModal();
@@ -78,7 +95,7 @@ document.addEventListener('change',e=>{
   const t=e.target,id=t.id,d=t.dataset;
   if(d.f){
     if(d.f==='cat'){F.cats=t.checked?[...new Set([...F.cats,t.value])]:F.cats.filter(c=>c!==t.value);F.title=''}
-    else if(d.f==='price')F.price=t.value;else if(d.f==='sort')F.sort=t.value;else F[d.f]=t.checked;
+    else if(d.f==='price'){F.price=t.value;if(F.title==='Under $20'){F.title='';$('#spage h1').textContent='All products';$('.crumb').lastChild.textContent=''}}else if(d.f==='sort')F.sort=t.value;else F[d.f]=t.checked;
     renderGrid();return;
   }
   if(id==='coPts'){readCO();CO.usePts=t.checked;renderPage();return}
@@ -93,7 +110,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('#modal').hidden&&!$('#mbox [data-locked]'))return closeModal();
     if(cartSheet.open)return cartSheet.hide();if(odSheet.open)return odSheet.hide();if(cdSheet.open)return cdSheet.hide();if(ASH)return closeSheet();
-    $('#sugg').hidden=true;
+    if($('#menu').classList.contains('open')){setMenu(false);menuFrom.focus()}
+    if(!$('#find').hidden){setFind(false);$('#findBtn').focus()}
   }
   if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();A.searchAll()}
 });
