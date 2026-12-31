@@ -45,7 +45,7 @@ function route(){
   if(VIEW==='store'){
     if(h.startsWith('shop')&&h!==lastPage){setShopFromRoute(h);if(h!=='shop'){F.q='';$('#q').value=''}}
     if(h.startsWith('p-')&&h!==lastPage)PQ=1;
-    PAGE=['home','checkout','account','weekly-ad'].includes(h)||/^(shop|p-\d+|order-\d+)/.test(h)?h:'home';
+    PAGE=['home','checkout','account','weekly-ad'].includes(h)||INFO[h]||/^(shop|p-\d+|order-\d+)/.test(h)?h:'home';
     renderPage();
   }else if(VIEW==='app')renderApp();
   else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
@@ -54,7 +54,7 @@ function route(){
   if(VIEW!=='admin'&&!S.ageOk)ageGate();
 }
 function ageGate(){
-  openModal(`<div style="text-align:center;padding:6px" data-locked="1"><svg width="58" height="58" viewBox="0 0 34 34" style="margin:0 auto 14px" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5C3311"/><rect x="14" y="5" width="6" height="7" rx="1.5" fill="#D1A450"/><path d="M13 12h8l3 5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 10 28V17z" fill="#FFF5E1"/><rect x="12" y="18" width="10" height="6" rx="1" fill="#D1A450"/></svg><h2 style="font-size:28px;margin-bottom:8px">Welcome to Beer &amp; Liquor Store</h2><p class="muted" style="margin:0 0 20px">You must be of legal drinking age to enter. Are you 21 or older?</p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="ageNo">No, I'm not</button><button class="btn gold" data-act="ageYes">Yes, I'm 21+</button></div><p class="err" id="ageErr" style="margin-top:14px"></p><p class="tiny muted" style="margin:10px 0 0">We'll also check your ID at pickup or delivery.</p></div>`,440);
+  openModal(`<div class="gate" data-locked="1"><div class="glogo" aria-hidden="true">${$('.logo').innerHTML}</div><h2>Are you 21 or older?</h2><p>You must be 21 to shop here. We check ID at pickup and delivery.</p><div class="row"><button class="btn gold" data-act="ageYes">Yes, I'm 21+</button><button class="btn ghost" data-act="ageNo">No, I'm not</button></div><p class="err" id="ageErr" role="alert"></p></div>`,440);
 }
 A.ageYes=()=>{S.ageOk=true;save();closeModal();const d=$('.deal');if(d)d.classList.add('first')};
 A.ageNo=()=>{$('#ageErr').textContent='Sorry, you need to be 21 or older to shop with us. Come back soon!'};
@@ -86,10 +86,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
-  if(f.id==='fIn'||f.id==='fUp')authSubmit(f);else adminSubmit(f);
+  if(f.id==='fIn'||f.id==='fUp')authSubmit(f);else if(f.id==='fFind')findOrder(f);else if(f.id==='fMe')saveMe(f);else adminSubmit(f);
 });
 document.addEventListener('input',e=>{
   const t=e.target,id=t.id;
+  /* a message goes away as soon as its field is being fixed */
+  if(t.hasAttribute('aria-invalid')){t.removeAttribute('aria-invalid');t.removeAttribute('aria-describedby');const m=$('#'+id+'E');if(m)m.remove();CO.err={}}
   if(id==='q'){searchSugg();return}
   if(id==='aq'){AQ=t.value;const q=AQ.toLowerCase();$('#agrid').innerHTML=shown().filter(p=>(ACAT==='All'||p.cat===ACAT)&&(!q||(p.brand+' '+p.name+' '+p.cat).toLowerCase().includes(q))).map(mini).join('')||'<p class="muted">No matches.</p>';return}
   if(id==='oq'){OQ=t.value;keepFocus('oq',renderAdmin);return}
@@ -123,8 +125,19 @@ document.addEventListener('keydown',e=>{
     if($('#menu').classList.contains('open')){setMenu(false);menuFrom.focus()}
     if(!$('#find').hidden){setFind(false);$('#findBtn').focus()}
   }
+  if(e.key==='Enter'&&e.target.matches('.co .f input')){e.preventDefault();A.coNext()}
   if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();A.searchAll()}
 });
+/* while a pop-up is open the page behind it is out of reach, and focus returns to where it was */
+let modalFrom=null;
+new MutationObserver(()=>{
+  const m=$('#modal'),on=!m.hidden,h=$('#mbox h2');
+  if(on&&!m.dataset.on)modalFrom=document.activeElement;
+  $$('body>*:not(#modal,#toast,script)').forEach(e=>e.inert=on);
+  if(on&&h){h.id='mTitle';$('#mbox').setAttribute('aria-labelledby','mTitle')}
+  if(!on&&m.dataset.on&&modalFrom&&modalFrom.isConnected)modalFrom.focus({preventScroll:true});
+  on?m.dataset.on=1:delete m.dataset.on;
+}).observe($('#modal'),{attributes:true,attributeFilter:['hidden']});
 window.addEventListener('hashchange',route);
 window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{const n=JSON.parse(e.newValue);if(n&&n.v===3){S=n;refresh()}}catch(_){}});
 

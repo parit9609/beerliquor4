@@ -8,7 +8,7 @@ function renderHeader(){
   $('#cartN').textContent=cartCount()||'';
   $$('.acctLbl').forEach(e=>e.textContent=c?c.name.split(' ')[0]:'Sign in');
   $('#ptsChip').textContent=c?c.points.toLocaleString()+' pts':'Rewards';
-  $$('.fmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.fmode));
+  $$('[data-act=fmode]').forEach(b=>b.classList.toggle('on',b.dataset.m===S.fmode));
   const ST=S.settings,f=S.fmode;
   $('#hrsTxt').textContent='Open today '+hoursTxt();
   $$('.catnav a').forEach(a=>a.setAttribute('aria-current',VIEW==='store'&&a.getAttribute('href')==='#'+PAGE?'page':'false'));
@@ -193,60 +193,68 @@ A.clearF=el=>{
 let CO=null;
 function initCO(){
   const c=me();
-  if(!CO)CO={method:S.fmode,slot:'',curbside:false,addr:'',zip:S.zip||'',state:'NY',tip:15,usePts:false,name:'',email:'',phone:'',dob:'',pay:'saved',card:'',exp:'',cvc:'',cz:'',err:{},busy:false};
-  if(c){CO.name=CO.name||c.name;CO.email=CO.email||c.email;CO.phone=CO.phone||c.phone;CO.dob=CO.dob||c.dob||'';if(!CO.addr&&c.addr){CO.addr=c.addr;const z=c.addr.match(/\b\d{5}\b/);if(z)CO.zip=z[0]}}
-  if(!c)CO.pay='card';
+  if(!CO)CO={step:1,method:S.fmode,slot:'',curbside:false,addr:'',zip:S.zip||'',state:S.settings.shipping.states[0]||'',tip:15,usePts:false,name:'',email:'',phone:'',dob:'',pay:'card',card:'',exp:'',cvc:'',cz:'',err:{},busy:false,who:null};
+  /* fill in the member's details once, so a field they clear stays clear */
+  if(CO.who!==S.session){
+    CO.who=S.session;CO.pay=c&&c.card?'saved':'card';
+    if(c){CO.name=CO.name||c.name;CO.email=CO.email||c.email;CO.phone=CO.phone||c.phone;CO.dob=CO.dob||c.dob||'';if(!CO.addr&&c.addr){CO.addr=c.addr.replace(/,?\s*([A-Z]{2}\s*)?\d{5}\s*$/,'');const z=c.addr.match(/\b\d{5}\b/);if(z)CO.zip=z[0]}}
+  }
 }
+/* one field: its label, its input and, under it, what to fix */
+const fMsg=(k,id)=>CO.err[k]?`<p class="err" id="${id}E">${esc(CO.err[k])}</p>`:'';
+const fBad=(k,id)=>CO.err[k]?` aria-invalid="true" aria-describedby="${id}E"`:'';
+const fld=(k,id,label,attrs,wide)=>`<div class="f${wide?' wide':''}"><label for="${id}">${label}</label><input id="${id}" value="${esc(CO[k])}" ${attrs}${fBad(k,id)}>${fMsg(k,id)}</div>`;
+const pickBtn=(act,v,on,txt)=>`<button data-act="${act}" data-v="${esc(v)}" class="${on?'on':''}" aria-pressed="${on}">${txt}</button>`;
 function checkoutPage(){
   initCO();
   const c=me(),ST=S.settings,m=CO.method;
-  if(!S.cart.length)return `<div class="wrap empty" style="padding-block:80px"><h1 style="font-size:32px">Your cart is empty</h1><p>Add something from the shelf first.</p><a class="btn" href="#shop">Shop now</a></div>`;
-  const q=quote({lines:S.cart,method:m,usePts:CO.usePts,cid:c&&c.id,tip:CO.tip});
+  if(!S.cart.length)return `<div class="wrap empty" style="padding-block:80px"><h1>Your cart is empty</h1><p>Add something from the shelf first.</p><a class="btn" href="#shop">Shop now</a></div>`;
+  const q=quote({lines:S.cart,method:m,usePts:CO.usePts,cid:c&&c.id,tip:CO.tip}),earn=c?q.earn:quote({lines:S.cart,method:m,usePts:false,cid:'c1',tip:0}).earn;
   const sl=slots(m);if(m!=='shipping'&&!sl.find(s=>s.id===CO.slot))CO.slot=sl[0]?sl[0].id:'';
-  const e=CO.err,er=k=>e[k]?`<p class="err">${esc(e[k])}</p>`:'';
-  const zipOk=ST.delivery.zips.includes(CO.zip.trim());
-  return `<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#" data-act="openCart">Cart</a> / Checkout</div>
-  <div class="co"><div>
-    <h1 style="font-size:clamp(30px,3.6vw,40px);margin-bottom:18px">Checkout</h1>
-    <div class="cobox"><h2><span class="n">1</span>How would you like it?</h2>
-      <div class="seg">${[['pickup','Pickup','Free · ~'+ST.pickupMins+' min'],['delivery','Delivery',money(ST.delivery.fee)+' · free over $'+ST.delivery.free],['shipping','Shipping',money(ST.shipping.fee)+' · 1–2 days']].map(([k,t,s])=>`<button data-act="coM" data-m="${k}" class="${m===k?'on':''}" ${(k==='delivery'&&!ST.delivery.on)||(k==='shipping'&&!ST.shipping.on)?'disabled':''}>${ICON[k]}${t}<small>${s}</small></button>`).join('')}</div>
-      <div style="margin-top:18px;display:grid;gap:14px">
-      ${m==='pickup'?`<div class="row" style="background:var(--paper);border-radius:var(--r);padding:14px;align-items:flex-start;flex-wrap:nowrap">${ICON.pickup}<div><b>${esc(ST.name)}</b><br><span class="sm muted">${esc(ST.address)} · ${esc(ST.phone)}<br>Open today ${hoursTxt()}</span></div></div>
-        <div><b class="sm">Pickup time</b><div class="slots" style="margin-top:8px">${sl.map(s=>`<button data-act="coSlot" data-v="${esc(s.id)}" class="${CO.slot===s.id?'on':''}">${esc(s.sub==='Today'?s.label:s.id==='ASAP'?'ASAP · '+s.sub.replace('Ready in ',''):s.id)}</button>`).join('')}</div></div>
+  const go=(txt,dis)=>`<div class="cogo">${CO.step<3?`<span class="cot"><span>Total</span> <b>${money(q.total)}</b></span>`:''}<button class="btn gold" data-act="coNext" ${dis?'disabled':''}>${txt}</button></div>`;
+  const box=(n,title,said,body)=>n===CO.step?`<section class="cobox"><h2 id="coH" tabindex="-1"><span class="n">${n}</span>${title}</h2>${body()}</section>`
+    :`<section class="cobox ${n<CO.step?'done':'wait'}"><h2><span class="n">${n<CO.step?ICON.check:n}</span>${title}</h2>${n<CO.step?`<div class="cosay"><p>${said}</p><button class="link" data-act="coStep" data-v="${n}" aria-label="Change: ${title}">Change</button></div>`:''}</section>`;
+  const how=()=>`
+      <div class="seg">${[['pickup','Pickup','Free · ~'+ST.pickupMins+' min'],['delivery','Delivery',money(ST.delivery.fee)+' · free over $'+ST.delivery.free],['shipping','Shipping',money(ST.shipping.fee)+' · 1–2 days']].map(([k,t,s])=>`<button data-act="coM" data-v="${k}" class="${m===k?'on':''}" aria-pressed="${m===k}" ${(k==='delivery'&&!ST.delivery.on)||(k==='shipping'&&!ST.shipping.on)?'disabled':''}>${ICON[k]}${t}<small>${s}</small></button>`).join('')}</div>
+      <div class="cosub">
+      ${m==='pickup'?`<div class="cowhere">${ICON.pickup}<div><b>${esc(ST.name)}</b><br><span>${esc(ST.address)}</span><br><span>Open today ${hoursTxt()}</span></div></div>
+        <div><b class="sm">Pickup time</b><div class="slots">${sl.map(s=>pickBtn('coSlot',s.id,CO.slot===s.id,esc(s.sub==='Today'?s.label:s.id==='ASAP'?'ASAP · '+s.sub.replace('Ready in ',''):s.id))).join('')}</div></div>
         ${ST.curbside?`<label class="chk"><input type="checkbox" id="coCurb" ${CO.curbside?'checked':''}>Curbside: bring it out to my car</label>`:''}`:''}
-      ${m==='delivery'?`<div class="fg"><label class="f" style="grid-column:1/-1">Street address<input id="coAddr" value="${esc(CO.addr)}" autocomplete="street-address" placeholder="118 Palm Ridge Lane"></label><label class="f">ZIP code<input id="coZip" value="${esc(CO.zip)}" inputmode="numeric" maxlength="5" placeholder="33463"></label><div style="align-self:end;padding-bottom:12px" class="sm">${CO.zip.length===5?(zipOk?`<b style="color:var(--ok)">${ICON.check} We deliver to ${esc(CO.zip)}</b>`:`<b style="color:var(--bad)">Sorry, we don't deliver to ${esc(CO.zip)} yet.</b> Try pickup or shipping.`):`<span class="muted">We deliver to ${ST.delivery.zips.join(', ')}</span>`}</div></div>${er('addr')}
-        ${q.sub<ST.delivery.min?`<p class="err">Delivery orders need at least ${money(ST.delivery.min)} in items. Add ${money(ST.delivery.min-q.sub)} more.</p>`:''}
-        <div><b class="sm">Delivery window</b><div class="slots" style="margin-top:8px">${sl.map(s=>`<button data-act="coSlot" data-v="${esc(s.id)}" class="${CO.slot===s.id?'on':''}">${esc(s.sub==='Fastest'?s.label:s.id)}</button>`).join('')}</div></div>
-        <div><b class="sm">Driver tip</b><div class="slots" style="margin-top:8px">${[0,10,15,20].map(t=>`<button data-act="coTip" data-v="${t}" class="${CO.tip===t?'on':''}">${t?t+'% · '+money(q.sub*t/100):'No tip'}</button>`).join('')}</div></div>
-        <p class="sm muted" style="margin:0">${ICON.id.replace('width="22" height="22"','width="16" height="16" style="display:inline;vertical-align:-3px"')} The driver will check a valid ID for the person who signs. We can't leave alcohol at the door.</p>`:''}
-      ${m==='shipping'?`<div class="fg"><label class="f" style="grid-column:1/-1">Shipping address<input id="coAddr" value="${esc(CO.addr)}" autocomplete="street-address" placeholder="Street, apartment, city"></label><label class="f">State<select id="coState">${['FL','GA','AL','other'].map(s=>`<option value="${s}" ${CO.state===s?'selected':''} ${ST.shipping.states.includes(s)?'':'disabled'}>${s==='other'?'Other states':s}${ST.shipping.states.includes(s)?'':' · not available'}</option>`).join('')}</select></label><label class="f">ZIP code<input id="coZip" value="${esc(CO.zip)}" inputmode="numeric" maxlength="5"></label></div>${er('addr')}
-        <p class="sm muted" style="margin:0">Ships in 1 to 2 business days. An adult 21+ must sign with ID. We only ship where the law allows.</p>`:''}
-      </div></div>
-    <div class="cobox"><h2><span class="n">2</span>Your details</h2>
-      ${c?`<p class="sm" style="margin:-6px 0 14px">Signed in as <b>${esc(c.name)}</b> · ${tierOf(c).name} member · <button class="link" data-act="signOut">Not you?</button></p>`:`<div class="redeem" style="margin-bottom:14px">${ICON.star}<span style="flex:1"><b>Sign in to earn ${quote({lines:S.cart,method:m,usePts:false,cid:'c1',tip:0}).earn} points</b> on this order, or continue as a guest.</span><button class="btn s" data-act="signInModal">Sign in</button></div>`}
-      <div class="fg"><label class="f">Full name<input id="coName" value="${esc(CO.name)}" autocomplete="name"></label><label class="f">Mobile phone<input id="coPhone" value="${esc(CO.phone)}" inputmode="tel" autocomplete="tel" placeholder="(561) 555-0100"></label><label class="f">Email for receipt<input id="coEmail" type="email" value="${esc(CO.email)}" autocomplete="email"></label><label class="f">Date of birth<input id="coDob" type="date" value="${esc(CO.dob)}" max="${today()}"></label></div>
-      ${er('details')}<p class="sm muted" style="margin:10px 0 0">You must be 21 or older. Bring a valid photo ID that matches this name.</p></div>
-    <div class="cobox"><h2><span class="n">3</span>Payment</h2>
-      <div class="paybtns" style="margin-bottom:14px"><button style="--plate:#000;color:#fff" data-act="quickPay" data-v="Apple Pay">Apple Pay</button><button data-act="quickPay" data-v="Google Pay">Google Pay</button></div>
-      <div class="row tiny muted" style="justify-content:center;margin-bottom:12px">or pay with card</div>
-      ${c&&c.card?`<label class="chk" style="background:var(--paper);border-radius:var(--r);padding:10px 14px;margin-bottom:10px"><input type="radio" name="pay" data-act="coPay" value="saved" ${CO.pay==='saved'?'checked':''}><b>Visa ending ${c.card}</b><span class="muted sm">saved card</span></label><label class="chk" style="margin-bottom:10px;padding:0 14px"><input type="radio" name="pay" data-act="coPay" value="card" ${CO.pay==='card'?'checked':''}>Use a different card</label>`:''}
-      ${CO.pay==='card'||!c?`<div class="card-el"><div class="row between"><b class="sm">Card details</b><span class="lock">${ICON.lock}Secured by Stripe · simulated</span></div>
-        <label class="f">Card number<input id="cNum" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" value="${esc(CO.card)}"></label>
-        <div class="r3"><label class="f">Expiry<input id="cExp" placeholder="MM / YY" autocomplete="cc-exp" value="${esc(CO.exp)}"></label><label class="f">CVC<input id="cCvc" inputmode="numeric" placeholder="123" value="${esc(CO.cvc)}"></label><label class="f">ZIP<input id="cZip" inputmode="numeric" placeholder="33463" value="${esc(CO.cz)}"></label></div>
-        <span class="tiny muted">Test mode: 4242 4242 4242 4242, any future date, any CVC. Use 4000 0000 0000 0002 to see a decline.</span></div>`:''}
-      ${er('pay')}
-      <button class="btn gold block" style="min-height:56px;font-size:17px;margin-top:16px" data-act="placeOrder" ${CO.busy?'disabled':''}>${CO.busy?'Processing payment…':'Place order · '+money(q.total)}</button>
-      <p class="tiny muted" style="text-align:center;margin:10px 0 0">${ICON.lock.replace('width="14"','width="12" style="display:inline;vertical-align:-1px"')} Card details go straight to Stripe and never touch our servers.</p></div>
-  </div>
-  <aside class="cosum"><div class="cobox"><h2 style="justify-content:space-between">Order summary <a class="link sm" href="#" data-act="openCart">Edit</a></h2>
-    ${q.rows.map(r=>`<div class="li" style="padding:10px 0"><div class="th" style="width:50px;height:66px">${bottle(r.p,60)}</div><div class="tx"><b>${esc(r.p.brand)} ${esc(r.p.name)}</b><br><span class="muted">Qty ${r.qty} · ${esc(r.p.size)}</span></div><b>${money(r.u*r.qty)}</b></div>`).join('')}
-    ${c?(q.maxPts||CO.usePts?`<label class="redeem" style="margin:14px 0"><input type="checkbox" id="coPts" ${CO.usePts?'checked':''}><span>Use <b>${q.maxPts.toLocaleString()} points</b> for <b>${money(ptsVal(q.maxPts))} off</b><br><span class="muted tiny">You have ${c.points.toLocaleString()} points</span></span></label>`:`<div class="redeem" style="margin:14px 0"><span class="muted">${c.points<S.loyalty.minRedeem?`You'll be able to redeem at ${S.loyalty.minRedeem} points. You have ${c.points}.`:`Points can cover up to ${S.loyalty.maxPct}% of an order.`}</span></div>`):''}
-    <div class="sum" style="margin-top:12px"><div><span>Subtotal</span><span>${money(q.sub)}</span></div>${q.saved?`<div class="g"><span>Deal savings (included)</span><span>${money(q.saved)}</span></div>`:''}${q.pv?`<div class="g"><span>Points (${q.used.toLocaleString()})</span><span>−${money(q.pv)}</span></div>`:''}
+      ${m==='delivery'?`<div class="fg">${fld('addr','coAddr','Street address','autocomplete="street-address" placeholder="118 Palm Ridge Lane, Apt 4"',1)}${fld('zip','coZip','ZIP code','inputmode="numeric" maxlength="5" autocomplete="postal-code" placeholder="33463"')}<p class="zipsay">${ST.delivery.zips.includes(CO.zip)?`<b class="up">${ICON.check}<span>We deliver to ${esc(CO.zip)}</span></b>`:`<span class="muted">We deliver to ${ST.delivery.zips.join(', ')}</span>`}</p></div>
+        ${q.sub<ST.delivery.min?`<p class="err" id="coMin" tabindex="-1">Delivery needs at least ${money(ST.delivery.min)} in items. Add ${money(ST.delivery.min-q.sub)} more, or choose pickup. <a href="#shop">Add bottles</a></p>`:''}
+        <div><b class="sm">Delivery window</b><div class="slots">${sl.map(s=>pickBtn('coSlot',s.id,CO.slot===s.id,esc(s.sub==='Fastest'?s.label:s.id))).join('')}</div></div>
+        <div><b class="sm">Driver tip</b><div class="slots">${[0,10,15,20].map(t=>pickBtn('coTip',t,CO.tip===t,t?t+'% · '+money(q.sub*t/100):'No tip')).join('')}</div></div>
+        <p class="sm muted">The driver will check a valid ID for the person who signs. We can't leave alcohol at the door.</p>`:''}
+      ${m==='shipping'?`<div class="fg">${fld('addr','coAddr','Shipping address','autocomplete="street-address" placeholder="Street, apartment, city"',1)}<div class="f"><label for="coState">State</label><select id="coState"${fBad('state','coState')}>${['FL','GA','AL','other'].map(s=>`<option value="${s}" ${CO.state===s?'selected':''} ${ST.shipping.states.includes(s)?'':'disabled'}>${s==='other'?'Other states':s}${ST.shipping.states.includes(s)?'':' · not available'}</option>`).join('')}</select>${fMsg('state','coState')}</div>${fld('zip','coZip','ZIP code','inputmode="numeric" maxlength="5" autocomplete="postal-code"')}</div>
+        <p class="sm muted">Ships in 1 to 2 business days. An adult 21+ must sign with ID. We only ship where the law allows.</p>`:''}
+      </div>${go('Continue')}`;
+  const who=()=>`${c?`<p class="sm cointro">Signed in as <b>${esc(c.name)}</b> · ${tierOf(c).name} member · <button class="link" data-act="signOut">Not you?</button></p>`:`<div class="redeem cointro">${ICON.star}<span style="flex:1"><b>Sign in to earn ${earn} points</b> on this order, or continue as a guest.</span><button class="btn s" data-act="signInModal">Sign in</button></div>`}
+      <div class="fg">${fld('name','coName','Full name','autocomplete="name"')}${fld('phone','coPhone','Mobile phone','type="tel" autocomplete="tel" placeholder="(561) 555-0100"')}${fld('email','coEmail','Email for receipt','type="email" autocomplete="email"')}${fld('dob','coDob','Date of birth',`type="date" autocomplete="bday" max="${today()}"`)}</div>
+      <p class="sm muted">You must be 21 or older. Bring a valid photo ID that matches this name.</p>${go('Continue to payment')}`;
+  const pay=()=>`<p class="demo"><b>This is a demo store.</b> <span>No payment is taken. Do not enter a real card.</span></p>
+      <div class="paybtns"><button style="--plate:#000;color:#fff" data-act="quickPay" data-v="Apple Pay" ${CO.busy?'disabled':''}>Apple Pay</button><button data-act="quickPay" data-v="Google Pay" ${CO.busy?'disabled':''}>Google Pay</button></div>
+      <p class="tiny muted" style="text-align:center;margin:12px 0">or pay with card</p>
+      ${c&&c.card?`<label class="chk"><input type="radio" name="pay" data-act="coPay" value="saved" ${CO.pay==='saved'?'checked':''}><b>Visa ending ${esc(c.card)}</b><span class="muted sm">saved card</span></label><label class="chk"><input type="radio" name="pay" data-act="coPay" value="card" ${CO.pay==='card'?'checked':''}>Use a different card</label>`:''}
+      ${CO.pay==='card'?`<div class="card-el">${fld('card','cNum','Card number','inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242"')}
+        <div class="r3">${fld('exp','cExp','Expiry','inputmode="numeric" autocomplete="off" placeholder="MM / YY"')}${fld('cvc','cCvc','CVC','inputmode="numeric" autocomplete="off" maxlength="4" placeholder="123"')}${fld('cz','cZip','ZIP','inputmode="numeric" autocomplete="off" maxlength="5" placeholder="33463"')}</div>
+        <p class="tiny muted">Test card: 4242 4242 4242 4242, any future date, any CVC and ZIP. Use 4000 0000 0000 0002 to see a decline.</p></div>`:''}
+      ${CO.err.form?`<p class="err" id="coForm" tabindex="-1"><span>${esc(CO.err.form)}</span> <button class="link" data-act="openCart">Edit cart</button></p>`:''}
+      ${go(CO.busy?'Processing payment…':'Place order · '+money(q.total),CO.busy)}`;
+  return `<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#" data-act="openCart">Cart</a> / <span>Checkout</span></div>
+  <div class="co"><div><h1>Checkout</h1>
+    ${box(1,'How would you like it?',`<b>${m==='pickup'?'Pickup':m==='delivery'?'Delivery':'Shipping'}</b><br>${m==='shipping'?'':`<span>${esc(CO.slot)}</span>`}${m==='pickup'?CO.curbside?'<br><span>Curbside</span>':'':`${m==='delivery'?'<br>':''}<span data-noi18n>${esc(CO.addr)}, ${esc(CO.zip)}</span>`}`,how)}
+    ${box(2,'Your details',`<span data-noi18n><b>${esc(CO.name)}</b><br>${esc(CO.phone)}<br>${esc(CO.email)}</span>`,who)}
+    ${box(3,'Payment','',pay)}</div>
+  <aside class="cosum"><div class="cobox"><h2>Order summary <a class="link sm" href="#" data-act="openCart">Edit</a></h2>
+    ${q.rows.map(r=>itemRow(r.p,r.p.brand+' '+r.p.name,r.qty,r.u*r.qty)).join('')}
+    ${c?(q.maxPts||CO.usePts?`<label class="redeem"><input type="checkbox" id="coPts" ${CO.usePts?'checked':''}><span>Use <b>${q.maxPts.toLocaleString()} points</b> for <b>${money(ptsVal(q.maxPts))} off</b><br><span class="muted tiny">You have ${c.points.toLocaleString()} points</span></span></label>`:`<p class="sm muted">${c.points<S.loyalty.minRedeem?`You'll be able to redeem at ${S.loyalty.minRedeem} points. You have ${c.points}.`:`Points can cover up to ${S.loyalty.maxPct}% of an order.`}</p>`):''}
+    <div class="sum"><div><span>Subtotal</span><span>${money(q.sub)}</span></div>${q.saved?`<div class="g"><span>Deal savings (included)</span><span>${money(q.saved)}</span></div>`:''}${q.pv?`<div class="g"><span>Points (${q.used.toLocaleString()})</span><span>−${money(q.pv)}</span></div>`:''}
     <div><span>${m==='pickup'?'Pickup':m==='delivery'?'Delivery':'Shipping'}</span><span>${q.fee?money(q.fee):'Free'}</span></div>${q.tip?`<div><span>Driver tip</span><span>${money(q.tip)}</span></div>`:''}<div><span>Sales tax (${ST.tax}%)</span><span>${money(q.tax)}</span></div>
     <div class="tot"><span>Total</span><span>${money(q.total)}</span></div></div>
-    <div class="redeem" style="margin-top:14px;background:var(--paper)">${ICON.star}<span>${c?`You'll earn <b>${q.earn} points</b>${q.mult>1?` (${q.mult}× ${tierOf(c).name} rate)`:''} when this order is complete.`:`Members earn <b>${quote({lines:S.cart,method:m,usePts:false,cid:'c1',tip:0}).earn} points</b> on this order.`}</span></div>
+    <p class="sm muted">${c?`You'll earn <b>${q.earn} points</b>${q.mult>1?` (${q.mult}× ${tierOf(c).name} rate)`:''} when this order is complete.`:`Members earn <b>${earn} points</b> on this order.`}</p>
   </div></aside></div></div>`;
 }
+const itemRow=(p,name,qty,amt)=>`<div class="li"><div class="th">${p?shelfBottle(p):''}</div><div class="tx"><b>${esc(name)}</b><br><span class="muted">Qty ${qty}${p?' · '+esc(p.size):''}</span></div><b>${money(amt)}</b></div>`;
 function readCO(){
   const v=id=>{const el=$(id);return el?el.value.trim():null};
   [['#coAddr','addr'],['#coZip','zip'],['#coState','state'],['#coName','name'],['#coPhone','phone'],['#coEmail','email'],['#coDob','dob'],['#cNum','card'],['#cExp','exp'],['#cCvc','cvc'],['#cZip','cz']].forEach(([s,k])=>{const x=v(s);if(x!==null)CO[k]=x});
@@ -254,107 +262,150 @@ function readCO(){
 }
 const ageOf=dob=>{const d=new Date(dob+'T00:00');if(isNaN(d))return -1;const t=new Date();let a=t.getFullYear()-d.getFullYear();if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate()))a--;return a};
 const luhn=n=>{let s=0,a=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(a){d*=2;if(d>9)d-=9}s+=d;a=!a}return s%10===0};
-A.coM=el=>{readCO();CO.method=el.dataset.m;S.fmode=CO.method;CO.err={};save();renderHeader();renderPage()};
-A.coSlot=el=>{readCO();CO.slot=el.dataset.v;renderPage()};
-A.coTip=el=>{readCO();CO.tip=+el.dataset.v;renderPage()};
-A.coPay=el=>{readCO();CO.pay=el.value;renderPage()};
-A.quickPay=el=>{readCO();submitOrder(el.dataset.v)};
-A.placeOrder=()=>{readCO();submitOrder('card')};
-/* the first field behind the first message, in the order submitOrder checks them */
-function wrongField(e,m,ST){
-  const exp=CO.exp.replace(/\s/g,'').match(/^(\d{2})\/(\d{2})$/),n=CO.card.replace(/\D/g,'');
-  if(e.addr&&m==='delivery'&&CO.addr.length>5&&ST.delivery.zips.includes(CO.zip))return null; /* cart too small: no field is wrong */
-  if(e.addr)return $(CO.addr.length<6?'#coAddr':m==='shipping'&&/^\d{5}$/.test(CO.zip)?'#coState':'#coZip');
-  if(e.details)return $(!CO.name?'#coName':CO.phone.replace(/\D/g,'').length<10?'#coPhone':!/^\S+@\S+\.\S+$/.test(CO.email)?'#coEmail':'#coDob');
-  return $(n.length<15||!luhn(n)?'#cNum':!exp||+exp[1]<1||+exp[1]>12||new Date(2000+ +exp[2],+exp[1])<new Date()?'#cExp':!/^\d{3,4}$/.test(CO.cvc)?'#cCvc':'#cNum');
-}
-function submitOrder(via){
-  const c=me(),ST=S.settings,m=CO.method,e={};
-  const q=quote({lines:S.cart,method:m,usePts:CO.usePts,cid:c&&c.id,tip:CO.tip});
-  if(m==='delivery'){if(CO.addr.length<6)e.addr='Enter your street address.';else if(!ST.delivery.zips.includes(CO.zip))e.addr='Enter a ZIP code we deliver to: '+ST.delivery.zips.join(', ')+'.';else if(q.sub<ST.delivery.min)e.addr='Delivery needs at least '+money(ST.delivery.min)+' in items.'}
-  if(m==='shipping'){if(CO.addr.length<6||!/^\d{5}$/.test(CO.zip))e.addr='Enter your full shipping address and ZIP code.';else if(!ST.shipping.states.includes(CO.state))e.addr='We can’t ship to that state.'}
-  const a=ageOf(CO.dob);
-  if(!CO.name)e.details='Enter your full name.';else if(CO.phone.replace(/\D/g,'').length<10)e.details='Enter a 10-digit mobile number so we can text you updates.';else if(!/^\S+@\S+\.\S+$/.test(CO.email))e.details='Enter a valid email for your receipt.';else if(a<0)e.details='Enter your date of birth.';else if(a<21)e.details='You must be 21 or older to buy alcohol.';
-  let last4=c?c.card:'';
-  if(via==='card'&&(CO.pay==='card'||!c)){
-    const n=CO.card.replace(/\D/g,''),mm=CO.exp.replace(/\s/g,'').match(/^(\d{2})\/(\d{2})$/);
-    if(n.length<15||!luhn(n))e.pay='That card number doesn’t look right.';else if(!mm||+mm[1]<1||+mm[1]>12||new Date(2000+ +mm[2],+mm[1])<new Date())e.pay='Check the expiry date (MM / YY).';else if(!/^\d{3,4}$/.test(CO.cvc))e.pay='Check the 3-digit security code.';else if(n==='4000000000000002')e.pay='Your card was declined. Please try another card.';
-    last4=n.slice(-4);
+/* what is wrong in one step, as {field: how to fix it} */
+function checkCO(step,via){
+  const ST=S.settings,m=CO.method,e={};
+  if(step===1&&m!=='pickup'){
+    if(CO.addr.length<6)e.addr=m==='delivery'?'Enter your street address.':'Enter your street, apartment and city.';
+    if(!/^\d{5}$/.test(CO.zip))e.zip='Enter your 5-digit ZIP code.';
+    else if(m==='delivery'&&!ST.delivery.zips.includes(CO.zip))e.zip='We don’t deliver to '+CO.zip+' yet. Choose pickup or shipping.';
+    if(m==='shipping'&&!ST.shipping.states.includes(CO.state))e.state='We can’t ship to that state. Choose pickup.';
+    if(m==='delivery'&&quote({lines:S.cart,method:m}).sub<ST.delivery.min)e.min=1;
   }
-  CO.err=e;
-  if(Object.keys(e).length){
-    renderPage();const f=$('#spage .err'),i=wrongField(e,m,ST);if(f)f.classList.add('shake');
-    if(i){i.setAttribute('aria-invalid','true');i.classList.add('shake');if(f){f.id='coErr';i.setAttribute('aria-describedby','coErr')}i.focus({preventScroll:true})}
-    if(i||f)(i||f).scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});return}
-  CO.busy=true;renderPage();
+  if(step===2){
+    const a=ageOf(CO.dob);
+    if(!CO.name)e.name='Enter your full name, as it is on your ID.';
+    if(CO.phone.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'').length!==10)e.phone='Enter a 10-digit phone number.';
+    if(!/^\S+@\S+\.\S+$/.test(CO.email))e.email='Enter a full email, like name@example.com.';
+    if(a<0||a>120)e.dob='Enter your date of birth.';else if(a<21)e.dob='You must be 21 or older to buy alcohol.';
+  }
+  if(step===3&&via==='card'&&!savedCard()){
+    const n=CO.card.replace(/\D/g,''),x=CO.exp.replace(/\s/g,'').match(/^(\d{2})\/(\d{2})$/);
+    if(!n)e.card='Enter a card number.';else if(n.length<15||!luhn(n))e.card='That card number doesn’t look right. Check each digit.';
+    if(!x||+x[1]<1||+x[1]>12)e.exp='Enter the date as MM / YY.';else if(new Date(2000+ +x[2],+x[1])<new Date())e.exp='This card has expired. Use another card.';
+    if(!/^\d{3,4}$/.test(CO.cvc))e.cvc='Enter the 3 or 4-digit code.';
+    if(!/^\d{5}$/.test(CO.cz))e.cz='Enter the 5-digit ZIP for this card.';
+    if(!Object.keys(e).length&&n==='4000000000000002')e.card='Your card was declined. Please try another card.';
+  }
+  return e;
+}
+/* a saved card counts only when the member really has one */
+const savedCard=()=>{const c=me();return CO.pay==='saved'&&c&&c.card?c.card:''};
+function showErr(e){
+  CO.err=e;renderPage();
+  const i=$('#spage [aria-invalid]')||$(e.min?'#coMin':'#coForm');if(!i)return;
+  i.classList.add('shake');i.focus({preventScroll:true});i.scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});
+}
+function goStep(n){
+  CO.step=n;CO.err={};renderPage();
+  const h=$('#coH');h.focus({preventScroll:true});h.closest('.cobox').scrollIntoView({block:'start'});
+}
+/* draw the page again and keep the keyboard on the same button */
+function again(el){const k=`#spage [data-act=${el.dataset.act}]`+(el.name?`[value="${el.value}"]`:`[data-v="${CSS.escape(el.dataset.v)}"]`);renderPage();const n=$(k);if(n)n.focus({preventScroll:true})}
+A.coM=el=>{readCO();CO.method=S.fmode=el.dataset.v;CO.err={};save();again(el)};
+A.coSlot=el=>{readCO();CO.slot=el.dataset.v;again(el)};
+A.coTip=el=>{readCO();CO.tip=+el.dataset.v;again(el)};
+A.coPay=el=>{readCO();CO.pay=el.value;CO.err={};again(el)};
+A.coStep=el=>{readCO();goStep(+el.dataset.v)};
+A.coNext=()=>{
+  readCO();if(CO.step===3)return submitOrder('card');
+  const e=checkCO(CO.step);if(Object.keys(e).length)showErr(e);else goStep(CO.step+1);
+};
+A.quickPay=el=>{readCO();submitOrder(el.dataset.v)};
+function submitOrder(via){
+  if(CO.busy)return;
+  /* earlier steps are checked again: the cart, the clock or the store's rules may have changed */
+  for(const s of[1,2,3]){const e=checkCO(s,via);if(Object.keys(e).length){CO.step=s;return showErr(e)}}
+  const c=me(),m=CO.method,last4=savedCard()||CO.card.replace(/\D/g,'').slice(-4);
+  CO.busy=true;CO.err={};renderPage();
   setTimeout(()=>{
+    if(!CO||!CO.busy)return;
     if(c&&!c.dob)c.dob=CO.dob;
-    const r=placeOrder({method:m,slot:m==='shipping'?'Ships in 1–2 business days':CO.slot,curbside:m==='pickup'&&CO.curbside,addr:m==='shipping'?CO.addr+', '+CO.state+' '+CO.zip:m==='delivery'?CO.addr+' '+CO.zip:'',zip:CO.zip,usePts:CO.usePts,tip:m==='delivery'?CO.tip:0,guest:{name:CO.name,email:CO.email,phone:CO.phone},channel:'web',card:via==='card'?last4:via});
+    const r=placeOrder({method:m,slot:m==='shipping'?'Ships in 1–2 business days':CO.slot,curbside:m==='pickup'&&CO.curbside,addr:m==='shipping'?CO.addr+', '+CO.state+' '+CO.zip:m==='delivery'?CO.addr+', '+CO.zip:'',zip:CO.zip,usePts:CO.usePts,tip:m==='delivery'?CO.tip:0,guest:{name:CO.name,email:CO.email,phone:CO.phone},channel:'web',card:via==='card'?last4:via});
     CO.busy=false;
-    if(r.err){CO.err={pay:r.err};renderPage();return}
+    if(r.err)return showErr({form:r.err});
     r.order.just=true;CO=null;location.hash='order-'+r.order.id.slice(1);refresh();
   },900);
 }
 
 /* ---------- order tracking ---------- */
 function orderPage(num){
-  const o=S.orders.find(x=>x.id==='#'+num);
-  if(!o)return `<div class="wrap empty" style="padding-block:80px"><h2>We couldn't find that order</h2><a class="btn" href="#account">My orders</a></div>`;
-  const fl=FLOW[o.method],i=o.status==='Cancelled'?-1:fl.indexOf(o.status),c=o.cust?cust(o.cust):null,ST=S.settings,just=o.just;
+  const o=S.orders.find(x=>x.id==='#'+num),ST=S.settings;
+  if(!o)return `<div class="wrap empty" style="padding-block:80px"><h1>We couldn't find that order</h1><p>Check the order number, or call the store.</p><a class="btn" href="#account">Find an order</a> <a class="btn ghost" href="tel:${ST.phone.replace(/[^\d+]/g,'')}">Call the store</a></div>`;
+  const off=o.status==='Cancelled',fl=FLOW[o.method],i=off?-1:fl.indexOf(o.status),c=o.cust?cust(o.cust):null,just=o.just;
   if(just){delete o.just;save()}
   const when=s=>{const h=o.history.find(x=>x.s===s);return h?clock(h.t):''};
-  const blurb={'New':'We\'ve got your order and payment.','Preparing':'A team member is picking your bottles from the shelf.','Ready for pickup':o.curbside?'Park in a curbside spot and tap “I’m here”.':'Come to the pickup counter with your ID.','Out for delivery':'Your driver is on the way. Have your ID ready.','Shipped':'On its way. An adult must sign with ID.','Completed':o.method==='pickup'?'Picked up. Enjoy!':'Delivered. Enjoy!'};
-  return `<div class="wrap" style="max-width:980px;padding-block:30px 60px">
-    ${just?`<div class="band" style="grid-template-columns:auto 1fr;margin-bottom:24px;padding:24px"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2"><circle class="draw" pathLength="1" cx="12" cy="12" r="10"/><path class="draw tick" pathLength="1" d="M7 12.5l3 3 7-7"/></svg><div><h2 style="font-size:28px">Thanks${o.guest||c?', '+esc((c?c.name:o.guest.name).split(' ')[0]):''}! Your order is in.</h2><p style="margin:6px 0 0">Receipt sent to ${esc(c?c.email:o.guest.email)}. We'll text updates to ${esc(c?c.phone:o.guest.phone)}.</p></div></div>`:''}
-    <div class="row between"><div><span class="muted sm">Order ${esc(o.id)} · placed ${clock(o.created)}</span><h1 style="font-size:clamp(28px,3.4vw,38px);margin-top:4px">${o.status==='Cancelled'?'Order cancelled':esc(custStatus(o))}</h1></div><span class="pill">${ICON.live}Updates live</span></div>
-    <div class="grid2" style="margin-top:20px;align-items:start">
-      <div class="cobox"><h2>Status</h2>${o.status==='Cancelled'?`<p>This order was cancelled and refunded${o.ptsUsed?'. Your '+o.ptsUsed+' points are back in your account':''}.</p>`:`<div class="track">${fl.map((s,k)=>`<div class="${k<=i?'on':''} ${k===i?'cur':''}"><i>${k<=i?ICON.check:k+1}</i><span><b>${esc(custStatus(o,s))}</b><br><span class="sm muted">${k<=i?when(s)+' · ':''}${k===i||k===i+1?esc(blurb[s]):''}</span></span></div>`).join('')}</div>`}
-        ${o.method==='pickup'&&o.status==='Ready for pickup'&&o.curbside?`<button class="btn gold block" data-act="here" data-id="${esc(o.id)}">I'm here</button>`:''}
-        <div class="row sm" style="background:var(--paper);border-radius:var(--r);padding:12px;flex-wrap:nowrap;margin-top:10px">${ICON[o.method]}<span>${o.method==='pickup'?`<b>${o.curbside?'Curbside pickup':'In-store pickup'}</b> · ${esc(o.slot)}<br>${esc(ST.address)}`:o.method==='delivery'?`<b>Delivery</b> · ${esc(o.slot)}<br>${esc(o.addr)}`:`<b>Shipping</b> · ${esc(o.slot)}<br>${esc(o.addr)}`}</span></div>
-        <p class="sm muted" style="margin:12px 0 0">${ICON.id.replace('width="22" height="22"','width="16" height="16" style="display:inline;vertical-align:-3px"')} Valid 21+ photo ID required at handover.</p></div>
-      <div class="cobox"><h2>Items</h2>${o.items.map(it=>{const p=prod(it.id);return `<div class="li" style="padding:10px 0"><div class="th" style="width:46px;height:60px">${p?bottle(p,56):''}</div><div class="tx"><b>${esc(it.name)}</b><br><span class="muted">Qty ${it.qty}</span></div><b>${money(it.price*it.qty)}</b></div>`}).join('')}
-        <div class="sum" style="margin-top:12px"><div><span>Subtotal</span><span>${money(o.sub)}</span></div>${o.pv?`<div class="g"><span>Points (${o.ptsUsed})</span><span>−${money(o.pv)}</span></div>`:''}${o.fee?`<div><span>Fee</span><span>${money(o.fee)}</span></div>`:''}${o.tip?`<div><span>Tip</span><span>${money(o.tip)}</span></div>`:''}<div><span>Tax</span><span>${money(o.tax)}</span></div><div class="tot"><span>Paid</span><span>${money(o.total)}</span></div></div>
-        <p class="sm muted" style="margin:10px 0 0">Paid with ${/Pay$/.test(o.card)?esc(o.card):'Visa ending '+esc(o.card||'4242')}</p>
-        ${o.cust?`<div class="redeem" style="margin-top:12px">${ICON.star}<span>${o.credited?`<b>${o.earn} points added</b> to your balance.`:o.status==='Cancelled'?'No points for cancelled orders.':`<b>${o.earn} points pending.</b> They're added once your order is ${o.method==='pickup'?'picked up':'delivered'}.`}</span></div>`:`<div class="redeem" style="margin-top:12px">${ICON.star}<span>Create an account to earn points on future orders. <button class="link" data-act="signInModal" data-v="up">Join free</button></span></div>`}
-      </div></div>
-    <div class="row" style="margin-top:10px"><a class="btn ghost" href="#shop">Keep shopping</a>${c?'<a class="btn ghost" href="#account">All my orders</a>':''}</div></div>`;
+  const blurb={'New':'We\'ve got your order. We\'ll start on it soon.','Preparing':'A team member is picking your bottles from the shelf.','Ready for pickup':o.curbside?'Park in a curbside spot and tap “I’m here”.':'Come to the pickup counter with your ID.','Out for delivery':'Your driver is on the way. Have your ID ready.','Shipped':'On its way. An adult must sign with ID.','Completed':o.method==='pickup'?'Picked up. Enjoy!':'Delivered. Enjoy!'};
+  return `<div class="wrap order">
+    ${just?`<div class="band"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2" aria-hidden="true"><circle class="draw" pathLength="1" cx="12" cy="12" r="10"/><path class="draw tick" pathLength="1" d="M7 12.5l3 3 7-7"/></svg><div><h2>Thanks${o.guest||c?', '+esc((c?c.name:o.guest.name).split(' ')[0]):''}! Your order is in.</h2><p>This is a demo. No card was charged, and no email or text was sent.</p></div></div>`:''}
+    <div class="row between"><p class="muted">Order ${esc(o.id)} · placed ${clock(o.created)}</p><span class="pill">${ICON.live}Updates live</span></div>
+    <h1>${off?'Order cancelled':esc(custStatus(o))}</h1><p class="now">${off?`This order was cancelled and refunded.${o.ptsUsed?` Your ${o.ptsUsed} points are back in your account.`:''}`:esc(blurb[o.status])}</p>
+    ${o.method==='pickup'&&o.status==='Ready for pickup'&&o.curbside?`<button class="btn gold" data-act="here" data-id="${esc(o.id)}">I'm here</button>`:''}
+    <div class="grid2">
+      <section class="cobox"><h2>Status</h2>${off?'':`<div class="track">${fl.map((s,k)=>`<div class="${k<=i?'on':''} ${k===i?'cur':''}"><i>${k<=i?ICON.check:k+1}</i><span><b>${esc(custStatus(o,s))}</b>${k<=i?`<br><span class="sm muted">${when(s)}</span>`:''}</span></div>`).join('')}</div>`}
+        <div class="cowhere">${ICON[o.method]}<div><b>${o.method==='pickup'?o.curbside?'Curbside pickup':'In-store pickup':o.method==='delivery'?'Delivery':'Shipping'}</b><br><span>${esc(o.slot)}</span><br><span data-noi18n>${esc(o.method==='pickup'?ST.address:o.addr)}</span></div></div>
+        <p class="sm muted">Valid 21+ photo ID required at handover.</p></section>
+      <section class="cobox"><h2>Items</h2>${o.items.map(it=>itemRow(prod(it.id),it.name,it.qty,it.price*it.qty)).join('')}
+        <div class="sum"><div><span>Subtotal</span><span>${money(o.sub)}</span></div>${o.pv?`<div class="g"><span>Points (${o.ptsUsed})</span><span>−${money(o.pv)}</span></div>`:''}${o.fee?`<div><span>${o.method==='delivery'?'Delivery':'Shipping'}</span><span>${money(o.fee)}</span></div>`:''}${o.tip?`<div><span>Driver tip</span><span>${money(o.tip)}</span></div>`:''}<div><span>Tax</span><span>${money(o.tax)}</span></div><div class="tot"><span>Total</span><span>${money(o.total)}</span></div></div>
+        <p class="sm muted">${/Pay$/.test(o.card)?'Paid with '+esc(o.card):'Paid with card ending '+esc(o.card||'4242')}</p>
+        ${o.cust?`<p class="sm">${o.credited?`<b>${o.earn} points added</b> to your balance.`:off?'No points for cancelled orders.':`<b>${o.earn} points pending.</b> They're added once your order is ${o.method==='pickup'?'picked up':'delivered'}.`}</p>`:`<p class="sm">Create an account to earn points on future orders. <button class="link" data-act="signInModal" data-v="up">Join free</button></p>`}
+      </section></div>
+    <div class="row"><a class="btn ghost" href="#shop">Keep shopping</a>${c&&c===me()?'<a class="btn ghost" href="#account">All my orders</a>':''}</div></div>`;
 }
 A.here=el=>{const o=S.orders.find(x=>x.id===el.dataset.id);if(o){o.arrived=true;S.feed.unshift({t:now(),txt:'Curbside: customer arrived for '+o.id});save();toast('Thanks! We’re bringing it out now.')}};
+/* shortcut: the lookup runs in the browser, move it to the server in Phase 11 */
+function findOrder(f){
+  const n='#'+f.elements.num.value.replace(/\D/g,''),mail=f.elements.email.value.trim().toLowerCase();
+  const o=S.orders.find(x=>x.id===n&&((x.cust?(cust(x.cust)||{}).email:(x.guest||{}).email)||'').toLowerCase()===mail);
+  if(o)location.hash='order-'+n.slice(1);else $('#findErr').textContent='No order matches that number and email. Check both, or call the store.';
+}
 
 /* ---------- account ---------- */
 function authForms(mode){
-  return `<div style="display:grid;gap:14px">
-    <div class="seg" style="grid-template-columns:1fr 1fr"><button class="${mode!=='up'?'on':''}" data-act="authTab" data-v="in" style="min-height:48px">Sign in</button><button class="${mode==='up'?'on':''}" data-act="authTab" data-v="up" style="min-height:48px">Create account</button></div>
-    ${mode==='up'?`<form id="fUp" style="display:grid;gap:12px"><label class="f">Full name<input name="name" required autocomplete="name"></label><label class="f">Email<input name="email" type="email" required autocomplete="email"></label><label class="f">Mobile phone<input name="phone" inputmode="tel" required></label><label class="f">Date of birth<input name="dob" type="date" required max="${today()}"></label><label class="f">Password<input name="pw" type="password" required minlength="4" autocomplete="new-password"></label><p class="err" id="authErr"></p><button class="btn gold block">Create account and get ${S.loyalty.welcome} points</button></form>`
-    :`<form id="fIn" style="display:grid;gap:12px"><label class="f">Email<input name="email" type="email" required autocomplete="email" placeholder="maria@example.com"></label><label class="f">Password<input name="pw" type="password" required autocomplete="current-password" placeholder="demo"></label><p class="err" id="authErr"></p><button class="btn block">Sign in</button></form>
-    <div style="border-top:1px solid var(--line);padding-top:14px"><b class="sm">Demo accounts</b> <span class="tiny muted">(password: demo)</span><div class="row" style="margin-top:8px;gap:8px">${S.customers.slice(0,4).map(c=>`<button class="chip" data-act="demoLogin" data-id="${c.id}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
+  const up=mode==='up',tab=(v,t)=>`<button data-act="authTab" data-v="${v}" class="${up===(v==='up')?'on':''}" aria-pressed="${up===(v==='up')}">${t}</button>`;
+  return `<div class="auth">
+    <div class="fmode">${tab('in','Sign in')}${tab('up','Create account')}</div>
+    ${up?`<form id="fUp"><label class="f">Full name<input name="name" required autocomplete="name"></label><label class="f">Email<input name="email" type="email" required autocomplete="email"></label><label class="f">Mobile phone<input name="phone" type="tel" required autocomplete="tel"></label><label class="f">Date of birth<input name="dob" type="date" required max="${today()}"></label><label class="f">Password<input name="pw" type="password" required minlength="4" autocomplete="off"></label><p class="demo"><b>This is a demo store.</b> <span>Do not use a real password.</span></p><p class="err" id="authErr" role="alert"></p><button class="btn gold block">Create account and get ${S.loyalty.welcome} points</button></form>`
+    :`<form id="fIn"><label class="f">Email<input name="email" type="email" required autocomplete="email" placeholder="maria@example.com"></label><label class="f">Password<input name="pw" type="password" required autocomplete="off" placeholder="demo"></label><p class="err" id="authErr" role="alert"></p><button class="btn gold block">Sign in</button></form>
+    <div class="demos"><b class="sm">Demo accounts</b> <span class="tiny muted">(password: demo)</span><div class="row">${S.customers.slice(0,4).map(c=>`<button class="chip" data-act="demoLogin" data-id="${c.id}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
   </div>`;
 }
 function accountPage(){
   const c=me();
-  if(!c)return `<div class="wrap" style="max-width:1000px;padding-block:40px 70px"><div class="acct"><div><h1 style="font-size:clamp(32px,4vw,44px)">Your account</h1><p class="muted" style="font-size:17px">Sign in to track orders, save your address and card, and earn Store Rewards everywhere you shop with us.</p><div class="loycard" style="margin-top:20px"><span class="sm" style="opacity:.85">New members get</span><div class="big">${S.loyalty.welcome}</div><span>welcome points</span></div></div><div class="cobox">${authForms(AUTH)}</div></div></div>`;
+  if(!c)return `<div class="wrap"><div class="acct"><div><h1>Your account</h1><p class="lead">Sign in to track orders, save your address and earn Store Rewards.</p><div class="loycard"><span>New members get</span><div class="big">${S.loyalty.welcome}</div><span>welcome points</span></div></div>
+    <div><section class="cobox">${authForms(AUTH)}</section>
+    <section class="cobox"><h2>Find an order</h2><form id="fFind" class="fg"><label class="f">Order number<input name="num" required inputmode="numeric" placeholder="1130"></label><label class="f">Email you used<input name="email" type="email" required autocomplete="email"></label><p class="err wide" id="findErr" role="alert"></p><button class="btn ghost">Find my order</button></form></section></div></div></div>`;
   const t=tierOf(c),nt=nextTier(c),pd=pending(c.id),os=S.orders.filter(o=>o.cust===c.id),hist=S.log.filter(l=>l.cust===c.id);
-  return `<div class="wrap"><div class="acct">
-    <div><div class="loycard"><div class="row between"><span class="sm" style="opacity:.85">Store Rewards · ${esc(t.name)}</span><span class="tag gold">${t.mult}× points</span></div><div class="big" style="margin-top:12px">${c.points.toLocaleString()}</div><span>points · worth ${money(ptsVal(c.points))}${pd?` · <b style="color:var(--gold2)">${pd} pending</b>`:''}</span>
+  return `<div class="wrap"><h1 class="hi">Hi ${esc(c.name.split(' ')[0])}</h1><div class="acct">
+    <div><div class="loycard"><div class="row between"><span>Store Rewards · ${esc(t.name)}</span><span>${t.mult}× points</span></div><div class="big">${c.points.toLocaleString()}</div><span>points · worth ${money(ptsVal(c.points))}${pd?` · <b>${pd} pending</b>`:''}</span>
       ${nt?`<div class="bar"><i style="width:${Math.min(100,(c.lifetime-t.min)/(nt.min-t.min)*100)}%"></i></div><span class="sm">${(nt.min-c.lifetime).toLocaleString()} more points to ${esc(nt.name)} (${nt.mult}×)</span>`:'<p class="sm">You\'re at our top tier. Thank you!</p>'}
-      <div class="barcode">${barcode(c.id.length*97+c.name.length)}<span>${c.id.toUpperCase().padStart(4,'0')}-${c.phone.replace(/\D/g,'').slice(-4)}</span></div><p class="tiny" style="margin:8px 0 0;opacity:.85;text-align:center">Scan at the register to earn points in store too</p></div>
-      <div class="cobox" style="margin-top:16px"><h2>My details</h2><div class="sm" style="display:grid;gap:6px"><span><b>${esc(c.name)}</b></span><span>${esc(c.email)} · ${esc(c.phone)}</span><span class="muted">${esc(c.addr||'No saved address')}</span><span class="muted">Saved card: Visa ending ${esc(c.card||'none')}</span><span class="muted">Member since ${new Date(c.joined).toLocaleDateString(undefined,{month:'long',year:'numeric'})}</span></div><button class="btn ghost s" style="margin-top:14px" data-act="signOut">Sign out</button></div></div>
-    <div><h1 style="font-size:clamp(28px,3.4vw,38px);margin-bottom:16px">Hi ${esc(c.name.split(' ')[0])}</h1>
-      <div class="cobox"><h2>Orders</h2>${os.length?`<table class="stack"><thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr></thead><tbody>${os.slice(0,12).map(o=>`<tr class="click" data-act="goOrder" data-id="${o.id.slice(1)}"><td><b>${esc(o.id)}</b></td><td>${dayLbl(o.created)}</td><td>${o.items.reduce((a,x)=>a+x.qty,0)}</td><td>${money(o.total)}</td><td><span class="st ${stCls(o.status)}">${esc(custStatus(o))}</span></td></tr>`).join('')}</tbody></table>`:'<p class="muted">No orders yet. <a href="#shop">Start shopping</a></p>'}</div>
-      <div class="cobox"><h2>Points history</h2>${hist.length?hist.slice(0,12).map(l=>`<div class="li" style="padding:10px 0"><div class="tx">${esc(l.note)}<br><span class="muted tiny">${clock(l.t)}</span></div><b style="color:${l.d>0?'var(--ok)':'var(--bad)'}">${l.d>0?'+':''}${l.d}</b></div>`).join(''):'<p class="muted">No activity yet.</p>'}</div>
+      <div class="barcode">${barcode(c.id.length*97+c.name.length)}<span>${c.id.toUpperCase().padStart(4,'0')}-${c.phone.replace(/\D/g,'').slice(-4)}</span></div><p class="tiny">Scan at the register to earn points in store too</p></div>
+      <section class="cobox"><h2>My details <button class="link sm" data-act="editMe">Edit</button></h2><dl class="mine"><dt>Name</dt><dd data-noi18n>${esc(c.name)}</dd><dt>Email</dt><dd data-noi18n>${esc(c.email)}</dd><dt>Phone</dt><dd>${esc(c.phone)}</dd><dt>Address</dt><dd>${esc(c.addr||'No saved address')}</dd><dt>Saved card</dt><dd>${c.card?'Visa ending '+esc(c.card):'None saved'}</dd><dt>Member since</dt><dd>${new Date(c.joined).toLocaleDateString(LOC(),{month:'long',year:'numeric'})}</dd></dl><button class="btn ghost s" data-act="signOut">Sign out</button></section></div>
+    <div><section class="cobox"><h2>Orders</h2>${os.length?os.slice(0,12).map(o=>{const n=o.items.reduce((a,x)=>a+x.qty,0);return `<a class="orow" href="#order-${o.id.slice(1)}"><span><b>${esc(o.id)}</b><br><span class="sm muted">${dayLbl(o.created)}</span></span><span class="sm muted">${n+(n===1?' item':' items')}</span><span class="st ${stCls(o.status)}">${esc(custStatus(o))}</span><b>${money(o.total)}</b></a>`}).join(''):'<p class="muted">No orders yet. <a href="#shop">Start shopping</a></p>'}</section>
+      <section class="cobox"><h2>Points history</h2>${hist.length?hist.slice(0,12).map(l=>`<div class="prow"><span><span>${esc(l.note)}</span><br><span class="muted sm">${clock(l.t)}</span></span><b class="${l.d>0?'up':''}">${l.d>0?'+':'−'}${Math.abs(l.d)}</b></div>`).join(''):'<p class="muted">No activity yet.</p>'}</section>
     </div></div></div>`;
 }
 let AUTH='in';
-A.authTab=el=>{AUTH=el.dataset.v;if(!$('#modal').hidden)openModal(`<div class="row between" style="margin-bottom:14px"><h2 style="font-size:24px">${AUTH==='up'?'Join Store Rewards':'Welcome back'}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${authForms(AUTH)}`);else renderPage()};
-A.signInModal=el=>{AUTH=el&&el.dataset.v==='up'?'up':'in';openModal(`<div class="row between" style="margin-bottom:14px"><h2 style="font-size:24px">${AUTH==='up'?'Join Store Rewards':'Welcome back'}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${authForms(AUTH)}`)};
+const mHead=t=>`<div class="mhead"><h2>${t}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div>`;
+const authModal=()=>openModal(mHead(AUTH==='up'?'Join Store Rewards':'Welcome back')+authForms(AUTH));
+A.authTab=el=>{AUTH=el.dataset.v;if(!$('#modal').hidden)authModal();else renderPage()};
+A.signInModal=el=>{AUTH=el&&el.dataset.v==='up'?'up':'in';authModal()};
+A.editMe=()=>{const c=me();openModal(mHead('My details')+`<form id="fMe" class="auth"><label class="f">Full name<input name="name" required autocomplete="name" value="${esc(c.name)}"></label><label class="f">Mobile phone<input name="phone" type="tel" required autocomplete="tel" value="${esc(c.phone)}"></label><label class="f">Street, city, state and ZIP code<input name="addr" autocomplete="off" value="${esc(c.addr)}" placeholder="118 Palm Ridge Lane, Lake Worth Beach, FL 33463"></label><p class="err" id="meErr" role="alert"></p><button class="btn gold block">Save details</button></form>`)};
+function saveMe(f){
+  const c=me(),v=n=>f.elements[n].value.trim(),err=t=>{$('#meErr').textContent=t};
+  if(!c)return closeModal();
+  if(!v('name'))return err('Enter your full name, as it is on your ID.');
+  if(v('phone').replace(/\D/g,'').length<10)return err('Enter a 10-digit phone number.');
+  if(v('addr')&&!/\b\d{5}$/.test(v('addr')))return err('End the address with your 5-digit ZIP code.');
+  c.name=v('name');c.phone=v('phone');c.addr=v('addr');CO=null;save();closeModal();toast('Details saved');refresh();
+}
 A.demoLogin=el=>signIn(cust(el.dataset.id));
 A.signOut=()=>{S.session=null;CO=null;save();toast('Signed out');refresh()};
-A.goOrder=el=>location.hash='order-'+el.dataset.id;
 function signIn(c){S.session=c.id;if(CO){CO.name='';CO.email='';CO.phone='';CO.addr='';CO.dob=''}save();closeModal();toast('Signed in as '+c.name);refresh()}
 function authSubmit(f){
   const v=n=>(f.elements[n]?f.elements[n].value.trim():''),err=$('#authErr');
   if(f.id==='fIn'){const c=S.customers.find(x=>x.email.toLowerCase()===v('email').toLowerCase());if(!c||c.pw!==v('pw')){err.textContent='That email and password don’t match. Demo password is “demo”.';return}signIn(c)}
-  else{if(S.customers.find(x=>x.email.toLowerCase()===v('email').toLowerCase())){err.textContent='An account with that email already exists.';return}if(ageOf(v('dob'))<21){err.textContent='You must be 21 or older to create an account.';return}
+  else{if(S.customers.find(x=>x.email.toLowerCase()===v('email').toLowerCase())){err.textContent='An account with that email already exists.';return}if(v('phone').replace(/\D/g,'').length<10){err.textContent='Enter a 10-digit phone number.';return}if(ageOf(v('dob'))<21){err.textContent='You must be 21 or older to create an account.';return}
     const c={id:'c'+now(),name:v('name'),email:v('email'),phone:v('phone'),dob:v('dob'),pw:v('pw'),addr:'',points:S.loyalty.welcome,lifetime:S.loyalty.welcome,joined:now(),card:''};
     S.customers.push(c);S.log.unshift({cust:c.id,t:now(),d:c.points,note:'Welcome bonus'});S.feed.unshift({t:now(),txt:'New rewards member: '+c.name});signIn(c)}
 }
@@ -369,6 +420,7 @@ function renderPage(){
   else if(PAGE.startsWith('order-'))h=orderPage(PAGE.slice(6));
   else if(PAGE==='account')h=accountPage();
   else if(PAGE==='weekly-ad')h=weeklyAd();
+  else if(INFO[PAGE])h=infoPage(PAGE);
   el.innerHTML=h;
   if(PAGE.startsWith('shop'))renderGrid();
   renderHeader();renderCart();
@@ -385,16 +437,23 @@ A.searchAll=()=>{setFind(false);F.q=$('#q').value.trim();$('#sugg').hidden=true;
 
 /* ---------- deal labels + weekly ad ---------- */
 function weeklyAd(){
-  const t=today(),wkEnd=addDays(t,6),fmt=s=>new Date(s+'T12:00').toLocaleDateString(LOC(),{month:'short',day:'numeric'});
-  const live=S.deals.filter(d=>dealStatus(d)==='Live'),soon=S.deals.filter(d=>dealStatus(d)==='Scheduled');
-  const items=d=>shown().filter(p=>dealFor(p)===d);
-  const L=S.loyalty,bon=shown().filter(p=>L.bonus[p.id]);
-  const tile=p=>{const d=dealFor(p),u=unit(p);return `<a class="adtile" href="#p-${p.id}"><span class="adimg">${bottle(p,p.shape==='can'?150:200)}</span><span class="adtxt"><span class="tiny muted" style="font-weight:700">${esc(p.brand)}</span><b>${esc(p.name)}</b><span class="tiny muted">${esc(p.size)}</span><span class="adprice"><span class="now">${money(u)}</span>${d?`<s>${money(p.price)}</s>`:''}</span>${d?`<span class="tag gold">Save ${money(p.price-u)}</span>`:''}<span class="stk ${stockCls(p)}">${stockTxt(p)}</span></span></a>`};
-  return `<section class="adhero"><div class="wrap"><span class="pill" style="background:var(--card);box-shadow:var(--sh)">${ICON.live}<span>Prices good ${fmt(t)} – ${fmt(wkEnd)}</span></span><h1>This week at ${esc(S.settings.name)}</h1><p class="muted" style="font-size:17px;margin:10px 0 0">Every deal below comes off automatically online, in the app and at the register. While supplies last.</p></div></section>
-  <div class="wrap" style="padding-block:10px 60px">
-  ${live.map(d=>{const its=items(d);if(!its.length)return'';return `<section class="adsec"><div class="adhead"><span class="adbadge">${d.type==='pct'?d.val+'%<small>OFF</small>':'$'+d.val+'<small>OFF</small>'}</span><div><h2>${esc(d.name)}</h2><span class="muted">${esc(targetName(d.target))} · ends ${fmt(d.end)}</span></div></div><div class="adgrid">${its.map(tile).join('')}</div></section>`}).join('')}
-  ${bon.length?`<section class="adsec"><div class="adhead"><span class="adbadge gold">+PTS</span><div><h2>Bonus points picks</h2><span class="muted">Extra points on top of your usual ${L.earn} point per $1</span></div></div><div class="adgrid">${bon.map(p=>tile(p).replace('<span class="stk','<span class="tag" style="background:var(--gold);color:#2E1A05">+'+L.bonus[p.id]+' bonus pts</span><span class="stk')).join('')}</div></section>`:''}
-  ${soon.length?`<section class="adsec"><div class="adhead"><span class="adbadge soon">SOON</span><div><h2>Coming up</h2><span class="muted">Mark your calendar</span></div></div><div class="row" style="gap:12px">${soon.map(d=>`<div class="ocard" style="width:auto;margin:0"><b>${esc(d.name)}</b><br><span class="sm">${dealTxt(d)} · ${esc(targetName(d.target))}</span><br><span class="tiny muted">${fmt(d.start)} – ${fmt(d.end)}</span></div>`).join('')}</div></section>`:''}
-  <div class="band" style="margin-top:20px"><div><h2>Earn points on every deal</h2><p>Sale prices still earn Store Rewards points. ${L.redeemPts} points = ${money(L.redeemVal)} off.</p></div><div class="row" style="justify-content:flex-end"><a class="btn gold" href="#shop-deals">Shop all deals</a><a class="btn light" href="#account">My points</a></div></div>
-  <p class="tiny muted" style="margin-top:16px">Sample prices for this prototype. Must be 21+. Please drink responsibly.</p></div>`;
+  const t=today(),fmt=s=>new Date(s+'T12:00').toLocaleDateString(LOC(),{month:'short',day:'numeric'});
+  const soon=S.deals.filter(d=>dealStatus(d)==='Scheduled'),L=S.loyalty,bon=shown().filter(p=>L.bonus[p.id]);
+  /* bottles you can buy come first */
+  const live=S.deals.filter(d=>dealStatus(d)==='Live').map(d=>({d,its:shown().filter(p=>dealFor(p)===d).sort((a,b)=>(b.stock>0)-(a.stock>0))})).filter(x=>x.its.length);
+  const top=live.find(x=>x.d.banner)||live[0],five=top&&top.d.target.startsWith('cat:')&&top.its.filter(p=>p.stock>0).length>=5;
+  const rest=live.filter(x=>!(five&&x===top)).sort((a,b)=>a.its.length-b.its.length);
+  const pic=p=>`<a class="adimg" href="#p-${p.id}" tabindex="-1" aria-hidden="true">${shelfBottle(p)}</a>`;
+  const info=(p,pts)=>{const d=dealFor(p);return `<h3><a href="#p-${p.id}">${esc(p.brand)}</a></h3><p>${esc(p.name)}</p><p>${esc(p.size)}</p><p class="adprice"><b>${money(unit(p))}</b>${d?` <span>Usually ${money(p.price)}</span>`:''}</p>${!pts&&L.bonus[p.id]?`<p class="ink">+${L.bonus[p.id]} bonus pts</p>`:''}${p.stock>0&&p.stock<=p.low?`<p class="ink">${stockTxt(p)}</p>`:''}`};
+  const buy=(p,c)=>`<div class="bact">${p.stock<=0?'<button class="btn ghost" disabled>Sold out</button>':buyBtn(p,c,'Add')}</div>`;
+  const when=d=>`<p class="adwhen"><span>${esc(d.name)}</span>. <span>Ends ${fmt(d.end)}</span></p>`;
+  const grid=(l,pts)=>`<ul class="adgrid">${l.map(p=>`<li class="${p.shape==='can'?'can':''}">${pts?`<b class="adpts">+${L.bonus[p.id]} bonus pts</b>`:''}${pic(p)}${info(p,pts)}${buy(p,'ghost')}</li>`).join('')}</ul>`;
+  const panel=({d,its})=>its.length===1?`<section class="adp one">${pic(its[0])}<div><h2>${dealTxt(d)}</h2>${when(d)}${info(its[0])}${buy(its[0],'gold')}</div></section>`
+    :`<section class="adp"><div><h2><span>${dealTxt(d)}</span> <span>${esc(targetName(d.target))}</span></h2>${when(d)}</div>${grid(its)}</section>`;
+  return `<div class="adpage"><header class="adtop"><div><h1>This week's ad</h1><p>Prices good ${fmt(t)} – ${fmt(addDays(t,6))}</p>${top?`<p class="adbig"><b>${dealTxt(top.d)}</b> <span>${esc(targetName(top.d.target))}</span></p><p>Ends ${fmt(top.d.end)}</p>`:''}</div>${top?`<div class="adline-up" aria-hidden="true">${top.its.slice(0,5).map(p=>`<span>${shelfBottle(p)}</span>`).join('')}</div>`:''}</header>
+  ${five?shelf(esc(top.d.name),'The sale price is on the tag','#shop-'+top.d.target.slice(4).toLowerCase(),top.its.slice(0,5)):''}
+  ${rest.length?`<div class="adps">${rest.map(panel).join('')}</div>`:''}
+  ${bon.length?`<section class="adsec"><h2>Bonus points picks</h2><p>Extra points on top of your usual ${L.earn} point per $1</p>${grid(bon,1)}</section>`:''}
+  ${soon.length?`<section class="adsec"><h2>Coming up</h2><ul class="soon">${soon.map(d=>`<li><b>${dealTxt(d)}</b><span>${esc(targetName(d.target))}</span><span>${fmt(d.start)} – ${fmt(d.end)}</span></li>`).join('')}</ul></section>`:''}
+  <div class="adsec"><div class="band"><div><h2>Earn points on every deal</h2><p>Sale prices still earn Store Rewards points. ${L.redeemPts} points = ${money(L.redeemVal)} off.</p></div><div class="row"><a class="btn gold" href="#shop-deals">Shop all deals</a><a class="btn ghost" href="#account">My points</a></div></div></div></div>`;
 }
