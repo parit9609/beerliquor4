@@ -1,0 +1,7 @@
+.git
+.github
+.claude
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/store.db*

@@ -1,5 +1,5 @@
 /* Shared state, pricing, points and orders used by the website, app and admin. */
-const KEY='bls-v2';
+const KEY='bls-local';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=xe;
@@ -17,54 +17,36 @@ const A={};/* action handlers: data-act="name" */
 
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
-/* ---------- seed ---------- */
-function seed(){
-  const R=rng(42),pick=a=>a[Math.floor(R()*a.length)];
-  const t0=today();
-  S={v:3,
-    products:CATALOG.map(p=>({...p,notes:[...p.notes],tags:[...p.tags]})),
-    deals:[
-      {id:'d1',name:'Whiskey Wednesday',target:'cat:Whiskey',type:'pct',val:15,start:addDays(t0,-3),end:addDays(t0,4),active:true,banner:true},
-      {id:'d2',name:'Rosé all day',target:'p:3',type:'pct',val:20,start:addDays(t0,-10),end:addDays(t0,20),active:true,banner:false},
-      {id:'d3',name:'Local beer weekend',target:'cat:Beer',type:'amt',val:2,start:addDays(t0,-1),end:addDays(t0,5),active:true,banner:false},
-      {id:'d4',name:'Margarita month',target:'p:18',type:'pct',val:12,start:addDays(t0,-5),end:addDays(t0,25),active:true,banner:false},
-      {id:'d5',name:'New Year bubbles',target:'p:8',type:'amt',val:10,start:addDays(t0,8),end:addDays(t0,18),active:true,banner:false}
-    ],
-    loyalty:{earn:1,redeemPts:100,redeemVal:5,minRedeem:100,maxPct:50,welcome:100,bonus:{10:75,30:20,25:40,13:100},
-      tiers:[{name:'Classic',min:0,mult:1},{name:'Gold',min:1000,mult:1.25},{name:'Reserve',min:2500,mult:1.5}]},
-    settings:{name:'Beer & Liquor Store',address:'4622 Hypoluxo Road, Lake Worth Beach, FL 33463',phone:'(561) 555-0100',open:9,close:22,tax:6.5,pickupMins:30,curbside:true,
-      delivery:{on:true,zips:['33463','33467','33461','33462','33460','33436'],fee:5.99,free:75,min:25},
-      shipping:{on:true,states:['FL'],fee:14.99,free:150}},
-    customers:SAMPLE_CUSTOMERS.map(([id,name,email,phone,addr],i)=>({id,name,email,phone,addr,pw:'demo',points:0,lifetime:0,joined:now()-(400-i*30)*864e5,card:'4242',dob:(1975+i*2)+'-0'+(1+i%9)+'-1'+(i%9)})),
-    orders:[],log:[],feed:[],cart:[],session:null,fmode:'pickup',zip:'',synced:now(),ageOk:false,seq:1000};
-  // a month of order history
-  const methods=['pickup','pickup','pickup','delivery','delivery','shipping'];
-  for(let d=30;d>=0;d--){
-    const n=d===0?6:2+Math.floor(R()*5);
-    for(let k=0;k<n;k++){
-      const c=pick(S.customers),method=pick(methods),lines=[];
-      const ni=1+Math.floor(R()*3);
-      for(let j=0;j<ni;j++){const p=pick(S.products);if(!lines.find(l=>l.id===p.id))lines.push({id:p.id,qty:p.cat==='Beer'||p.cat==='Seltzer'?1:1+Math.floor(R()*2)})}
-      const use=c.points>=200&&R()<.3;
-      const q=quote({lines,method,usePts:use,cid:c.id,tip:method==='delivery'?15:0});
-      const t=new Date();t.setDate(t.getDate()-d);t.setHours(d===0?Math.max(10,t.getHours()-6+k):11+Math.floor(R()*10),Math.floor(R()*60),0,0);
-      let status='Completed';
-      if(d===0)status=['Completed','Completed','Ready for pickup','Preparing','New','New'][k]||'New';
-      if(d===0&&status==='Ready for pickup'&&method!=='pickup')status=method==='delivery'?'Out for delivery':'Shipped';
-      if(d>0&&R()<.04)status='Cancelled';
-      if(status==='Cancelled'&&use)continue;
-      const o=mkOrder(q,{cust:c.id,method,status,created:Math.min(t.getTime(),now()-60000*(6-k)),slot:method==='pickup'?'ASAP':method==='delivery'?'2–4 pm':'',addr:method==='pickup'?'':c.addr,channel:R()<.45?'app':'web',card:'4242'});
-      if(q.used){c.points-=q.used;S.log.push({cust:c.id,t:o.created,d:-q.used,note:'Redeemed on order '+o.id})}
-      if(status==='Completed')credit(o,o.created+3*3600e3,true);
-    }
-  }
-  S.customers.forEach(c=>{if(c.lifetime<300){c.points+=S.loyalty.welcome;c.lifetime+=S.loyalty.welcome;S.log.push({cust:c.id,t:c.joined,d:S.loyalty.welcome,note:'Welcome bonus'})}});
-  S.orders.sort((a,b)=>b.created-a.created);S.log.sort((a,b)=>b.t-a.t);
-  S.feed=[{t:now()-180000,txt:'In-store sale: 2 × Brick Lane West Coast IPA'},{t:now()-420000,txt:'In-store sale: 1 × Old Harbor Kentucky Straight Bourbon'},{t:now()-900000,txt:'Delivery received: 24 × Northfrost Vodka'}];
-  return S;
+/* ---------- server ---------- */
+// local dev serves the site on :3000 and the API on :8001; the Docker image serves both from one origin
+const API=location.port==='3000'?location.protocol+'//'+location.hostname+':8001':'';
+const GROUPS={Wine:['Wine'],Spirits:['Whiskey','Vodka','Tequila','Rum','Gin','Liqueur'],'Beer & Seltzer':['Beer','Seltzer']};
+const LOCAL=['cart','fmode','zip','ageOk','tok','atok','keys'];/* kept in this browser; everything else comes from the server */
+let S={cart:[],fmode:'pickup',zip:'',ageOk:false,tok:'',atok:'',keys:{},products:[],deals:[],customers:[],orders:[],log:[],feed:[],demo:[],session:null,admin:false,loyalty:{bonus:{},tiers:[]},settings:null,synced:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(LOCAL.map(k=>[k,S[k]]))))}catch(e){}};
+async function api(path,body,method){
+  const h={'Content-Type':'application/json'};if(S.tok)h.Authorization='Bearer '+S.tok;if(S.atok)h['X-Admin-Token']=S.atok;
+  let r;
+  try{r=await fetch(API+path,{method:method||(body===undefined?'GET':'POST'),headers:h,body:body===undefined?undefined:JSON.stringify(body)})}
+  catch(e){throw new Error('Can’t reach the store server. Is the backend running on port 8001?')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Something went wrong. Please try again.');
+  return j;
 }
-let S=null;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+async function load(){
+  Object.assign(S,await api('/api/state?keys='+encodeURIComponent(Object.values(S.keys).join(','))));
+  if(S.tok&&!S.session){S.tok='';save()}if(S.atok&&!S.admin){S.atok='';save()}/* expired sign-ins */
+}
+/* run a change on the server, then reload and redraw. msg: toast text, or a function of the reply */
+async function act(path,body,method,msg){
+  try{const r=await api(path,body===undefined?{}:body,method);await load();if(msg)toast(typeof msg==='function'?msg(r):msg);refresh();return r}
+  catch(e){toast(e.message);try{await load()}catch(_){}refresh();return null}
+}
+let JUST=null;/* order placed in this visit, for the thank-you banner */
+async function sendOrder(body){
+  try{const r=await api('/api/orders',body);if(!S.session)S.keys[r.order.id]=r.key;S.cart=[];JUST=r.order.id;save();await load();return r}
+  catch(e){return{err:e.message}}
+}
 
 /* ---------- lookups ---------- */
 const prod=id=>S.products.find(p=>p.id==id);
@@ -89,11 +71,6 @@ const ptsVal=pts=>r2(pts/S.loyalty.redeemPts*S.loyalty.redeemVal);
 function tierOf(c){const T=[...S.loyalty.tiers].sort((a,b)=>a.min-b.min);let t=T[0];for(const x of T)if((c?c.lifetime:0)>=x.min)t=x;return t}
 function nextTier(c){const T=[...S.loyalty.tiers].sort((a,b)=>a.min-b.min);return T.find(x=>x.min>(c?c.lifetime:0))||null}
 const pending=cid=>S.orders.filter(o=>o.cust===cid&&!o.credited&&o.status!=='Cancelled').reduce((a,o)=>a+o.earn,0);
-function credit(o,t,silent){
-  if(o.credited||!o.cust)return;const c=cust(o.cust);if(!c)return;
-  c.points+=o.earn;c.lifetime+=o.earn;o.credited=true;
-  S.log.unshift({cust:c.id,t:t||now(),d:o.earn,note:'Earned on order '+o.id});
-}
 
 /* ---------- quote ---------- */
 function quote({lines,method,usePts,cid,tip}){
@@ -117,35 +94,6 @@ function quote({lines,method,usePts,cid,tip}){
 const FLOW={pickup:['New','Preparing','Ready for pickup','Completed'],delivery:['New','Preparing','Out for delivery','Completed'],shipping:['New','Preparing','Shipped','Completed']};
 const custStatus=(o,s=o.status)=>s==='Completed'?(o.method==='pickup'?'Picked up':'Delivered'):s==='New'?'Order placed':s;
 const stCls=s=>s.split(' ')[0];
-function mkOrder(q,o){
-  const order={id:'#'+(++S.seq),items:q.rows.map(r=>({id:r.p.id,name:r.p.brand+' '+r.p.name,qty:r.qty,price:r.u,orig:r.p.price})),
-    sub:q.sub,saved:q.saved,ptsUsed:q.used,pv:q.pv,tax:q.tax,fee:q.fee,tip:q.tip,total:q.total,earn:o.cust?q.earn:0,credited:false,idChecked:o.status==='Completed',
-    history:[{s:'New',t:o.created}],picked:[],...o};
-  if(o.status!=='New'){const fl=FLOW[o.method];const i=fl.indexOf(o.status);for(let k=1;k<=Math.max(i,0);k++)order.history.push({s:fl[k],t:o.created+k*25*60000});if(o.status==='Cancelled')order.history.push({s:'Cancelled',t:o.created+20*60000})}
-  S.orders.unshift(order);return order;
-}
-function placeOrder({method,slot,curbside,addr,zip,usePts,tip,guest,channel,card}){
-  for(const l of S.cart){const p=prod(l.id);if(!p||p.stock<l.qty)return{err:(p?p.brand+' '+p.name:'An item')+' just sold out in the store. Please update your cart.'}}
-  const c=me(),q=quote({lines:S.cart,method,usePts,cid:c&&c.id,tip});
-  q.rows.forEach(r=>r.p.stock-=r.qty);
-  const o=mkOrder(q,{cust:c?c.id:null,guest:c?null:guest,method,status:'New',created:now(),slot,curbside:!!curbside,addr:method==='pickup'?'':addr,zip,channel,card});
-  if(q.used){c.points-=q.used;S.log.unshift({cust:c.id,t:now(),d:-q.used,note:'Redeemed on order '+o.id})}
-  S.cart=[];S.feed.unshift({t:now(),txt:'New '+channel+' order '+o.id+' · '+money(o.total)});
-  save();return{order:o};
-}
-function advance(o){
-  const fl=FLOW[o.method],nx=fl[fl.indexOf(o.status)+1];if(!nx)return;
-  o.status=nx;o.history.push({s:nx,t:now()});
-  if(nx==='Completed')credit(o);
-  save();return nx;
-}
-function cancelOrder(o){
-  if(['Completed','Cancelled'].includes(o.status))return;
-  o.status='Cancelled';o.history.push({s:'Cancelled',t:now()});
-  o.items.forEach(i=>{const p=prod(i.id);if(p)p.stock+=i.qty});
-  if(o.ptsUsed&&o.cust){const c=cust(o.cust);if(c){c.points+=o.ptsUsed;S.log.unshift({cust:c.id,t:now(),d:o.ptsUsed,note:'Returned from cancelled order '+o.id})}}
-  S.feed.unshift({t:now(),txt:'Order '+o.id+' cancelled · stock returned'});save();
-}
 
 /* ---------- time slots ---------- */
 const hr=h=>{const x=h%12||12;return x+(h<12||h===24?' am':' pm')};
@@ -203,5 +151,5 @@ const ICON={
 function barcode(seed){let x=0,s='';const R=rng(seed);for(let i=0;i<46;i++){const w=1+Math.floor(R()*3);if(i%2===0)s+=`<rect x="${x}" y="0" width="${w}" height="40" fill="#201a1b"/>`;x+=w}return`<svg viewBox="0 0 ${x} 40" width="100%" height="44" preserveAspectRatio="none">${s}</svg>`}
 
 /* ---------- load ---------- */
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
-if(!S||S.v!==3||!Array.isArray(S.products))S=seed();
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+try{localStorage.removeItem('bls-v2')}catch(e){}/* the prototype's browser-only data */

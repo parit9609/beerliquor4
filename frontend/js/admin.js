@@ -8,7 +8,7 @@ function sinceDays(n){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate
 
 function renderSide(){
   const nNew=S.orders.filter(o=>o.status==='New').length,nLow=S.products.filter(p=>p.stock<=p.low).length;
-  $('#side').innerHTML=`<div class="who"><span class="av">SM</span><div><b style="font-size:15px">${esc(S.settings.name)}</b><br><span class="tiny muted">Store manager</span></div></div>`+SECS.map(([k,t,ic])=>`<button data-act="adGo" data-v="${k}" class="${AD===k?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ic}</svg>${t}${k==='orders'&&nNew?`<span class="n">${nNew} new</span>`:''}${k==='inventory'&&nLow?`<span class="n r">${nLow}</span>`:''}</button>`).join('')+`<div style="margin-top:auto;padding:14px 10px 0" class="tiny"><span class="pill">${ICON.live}POS synced <span data-sync>${ago(S.synced)}</span></span></div>`;
+  $('#side').innerHTML=`<div class="who"><span class="av">SM</span><div><b style="font-size:15px">${esc(S.settings.name)}</b><br><span class="tiny muted">Store manager</span></div></div>`+SECS.map(([k,t,ic])=>`<button data-act="adGo" data-v="${k}" class="${AD===k?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ic}</svg>${t}${k==='orders'&&nNew?`<span class="n">${nNew} new</span>`:''}${k==='inventory'&&nLow?`<span class="n r">${nLow}</span>`:''}</button>`).join('')+`<div style="margin-top:auto;padding:14px 10px 0" class="tiny"><span class="pill">${ICON.live}POS synced <span data-sync>${ago(S.synced)}</span></span><button class="link tiny" style="display:block;margin-top:10px" data-act="adminOut">Sign out of admin</button></div>`;
 }
 
 /* ---------- dashboard ---------- */
@@ -175,8 +175,10 @@ function settingsSec(){
 }
 
 /* ---------- render ---------- */
+function adminLoginHtml(){return `<div class="panel" style="max-width:420px;margin:60px auto"><h1 style="font-size:30px;margin-bottom:6px">Admin portal</h1><p class="muted sm" style="margin:0 0 16px">Staff sign-in. Local default: admin@store.local / admin</p><form id="fAdm" style="display:grid;gap:12px"><label class="f">Email<input name="email" type="email" required autocomplete="username"></label><label class="f">Password<input name="pw" type="password" required autocomplete="current-password"></label><p class="err" id="admErr"></p><button class="btn gold block">Sign in</button></form></div>`}
 function renderAdmin(){
   if($('#v-admin').hidden)return;
+  if(!S.admin){$('#side').innerHTML='';$('#amain').innerHTML=adminLoginHtml();return}
   renderSide();
   const m=$('#amain');
   m.innerHTML=({dashboard,orders:ordersSec,inventory:inventorySec,deals:dealsSec,rewards:rewardsSec,customers:customersSec,reports:reportsSec,settings:settingsSec}[AD]||dashboard)();
@@ -188,39 +190,44 @@ A.lowInv=()=>{ILOW=true;location.hash='admin-inventory'};
 A.oTab=el=>{OTAB=el.dataset.v;renderAdmin()};
 A.odOpen=el=>{ODET=el.dataset.id;CONFIRM='';$('#odet').innerHTML=orderDetail();if(cdSheet.open)cdSheet.hide();odSheet.show()};
 A.odClose=()=>odSheet.hide();
-A.pickIt=el=>{const o=S.orders.find(x=>x.id===el.dataset.o),id=+el.dataset.id;o.picked=el.checked?[...new Set([...o.picked,id])]:o.picked.filter(x=>x!==id);if(o.status==='New'&&el.checked){o.status='Preparing';o.history.push({s:'Preparing',t:now()})}save();refresh()};
-A.idChk=el=>{const o=S.orders.find(x=>x.id===el.dataset.o);o.idChecked=el.checked;save();refresh()};
-A.odAdv=el=>{const o=S.orders.find(x=>x.id===el.dataset.id);const nx=advance(o);if(nx==='Completed'&&o.cust)toast(o.earn+' points credited to '+cust(o.cust).name);else toast(o.id+': '+nx);refresh()};
+const oUrl=(id,what)=>'/api/admin/orders/'+id.slice(1)+'/'+what;
+A.pickIt=el=>act(oUrl(el.dataset.o,'pick'),{item:+el.dataset.id,checked:el.checked});
+A.idChk=el=>act(oUrl(el.dataset.o,'id-check'),{checked:el.checked});
+A.odAdv=el=>act(oUrl(el.dataset.id,'advance'),{},'POST',({status:nx,order:o})=>nx==='Completed'&&o.cust?o.earn+' points credited to '+cust(o.cust).name:o.id+': '+nx);
 A.cfAsk=el=>{CONFIRM=el.dataset.v;refresh()};A.cfNo=()=>{CONFIRM='';refresh()};
-A.odCancel=el=>{const o=S.orders.find(x=>x.id===el.dataset.id);cancelOrder(o);CONFIRM='';toast(o.id+' cancelled. '+money(o.total)+' refunded (simulated).');refresh()};
-A.syncPos=()=>{const R=Math.random;S.products.forEach(p=>{if(R()<.25&&p.stock>0)p.stock=Math.max(0,p.stock-1-Math.floor(R()*2))});const lowest=S.products.slice().sort((a,b)=>a.stock-b.stock)[0];lowest.stock+=12;S.feed.unshift({t:now(),txt:'Delivery received: 12 × '+lowest.brand+' '+lowest.name});S.synced=now();save();toast('Synced with the POS');refresh()};
-A.pVis=el=>{const p=prod(el.dataset.id);p.visible=p.visible===false;save();refresh()};
+A.odCancel=el=>{CONFIRM='';act(oUrl(el.dataset.id,'cancel'),{},'POST',({order:o})=>o.id+' cancelled. '+money(o.total)+' refunded (simulated).')};
+A.syncPos=()=>act('/api/admin/pos-sync',{},'POST','Synced with the POS');
+A.pVis=el=>act('/api/admin/products/'+el.dataset.id,{visible:prod(el.dataset.id).visible===false},'PATCH');
 A.pEdit=el=>{const id=el.dataset.id;EDIT=id==='new'?{id:0,brand:'',name:'',cat:'Wine',size:'750 ml',price:19.99,stock:12,abv:13,origin:'',desc:'',notes:[],cocktail:'',shape:'bordeaux',glass:'#2a3320',label:'#f4ecdc',ink:'#3d2416',cap:'#6b1229',tags:[]}:JSON.parse(JSON.stringify(prod(id)));openModal(editorHtml(),860)};
 function readEditor(){$$('[data-ed]').forEach(i=>{const k=i.dataset.ed;let v=i.value;if(['price','stock','abv'].includes(k))v=+v;if(k==='notesTxt')EDIT.notes=v.split(',').map(s=>s.trim()).filter(Boolean);else EDIT[k]=v});EDIT.tags=$$('[data-edtag]').filter(i=>i.checked).map(i=>i.dataset.edtag)}
-A.pSave=()=>{readEditor();const e=EDIT;if(!e.brand||!e.name){$('#edErr').textContent='Add a brand and a product name.';return}if(!(e.price>0)){$('#edErr').textContent='Enter a price.';return}
-  e.stock=Math.max(0,Math.round(e.stock||0));e.cocktail=e.cocktail||null;
-  if(e.id){const tgt=prod(e.id);if(!e.img)delete tgt.img;Object.assign(tgt,e);toast('Saved '+e.brand+' '+e.name)}else{e.id=Math.max(...S.products.map(p=>p.id))+1;e.sku='POS-'+(10000+e.id*37);e.low=6;e.visible=true;S.products.push(e);S.feed.unshift({t:now(),txt:'New product added: '+e.brand+' '+e.name});toast('Added '+e.brand+' '+e.name+'. It’s live on the website and app.')}
-  save();closeModal();refresh()};
-A.dTog=el=>{const d=S.deals.find(x=>x.id===el.dataset.id);d.active=!d.active;save();refresh()};
-A.dBan=el=>{const d=S.deals.find(x=>x.id===el.dataset.id);d.banner=!d.banner;if(d.banner)S.deals.forEach(x=>{if(x!==d)x.banner=false});save();refresh()};
-A.dDel=el=>{const i=S.deals.findIndex(x=>x.id===el.dataset.id),d=S.deals[i];S.deals.splice(i,1);save();toast('Deleted “'+d.name+'”',()=>S.deals.splice(i,0,d));refresh()};
-A.bDel=el=>{const id=el.dataset.id,v=S.loyalty.bonus[id];delete S.loyalty.bonus[id];save();toast('Bonus removed',()=>S.loyalty.bonus[id]=v);refresh()};
+A.pSave=async()=>{readEditor();const e=EDIT;if(!e.brand||!e.name){$('#edErr').textContent='Add a brand and a product name.';return}if(!(e.price>0)){$('#edErr').textContent='Enter a price.';return}
+  const body={...e,stock:Math.max(0,Math.round(e.stock||0)),cocktail:e.cocktail||null,img:e.img||null};
+  try{await api(e.id?'/api/admin/products/'+e.id:'/api/admin/products',body,e.id?'PATCH':'POST')}catch(x){$('#edErr').textContent=x.message;return}
+  closeModal();await load().catch(()=>{});toast(e.id?'Saved '+e.brand+' '+e.name:'Added '+e.brand+' '+e.name+'. It’s live on the website and app.');refresh()};
+const dUrl=id=>'/api/admin/deals/'+encodeURIComponent(id),dealOf=id=>S.deals.find(x=>x.id===id);
+A.dTog=el=>act(dUrl(el.dataset.id),{active:!dealOf(el.dataset.id).active},'PATCH');
+A.dBan=el=>act(dUrl(el.dataset.id),{banner:!dealOf(el.dataset.id).banner},'PATCH');
+A.dDel=el=>{const d=dealOf(el.dataset.id);act(dUrl(d.id),{},'DELETE').then(r=>r&&toast('Deleted “'+d.name+'”',()=>act('/api/admin/deals',d)))};
+/* rewards rules are saved as one object: copy, change, send */
+const putLoy=(fn,msg)=>{const L=structuredClone(S.loyalty);fn(L);return act('/api/admin/loyalty',L,'PUT',msg)};
+A.bDel=el=>{const id=el.dataset.id,v=S.loyalty.bonus[id];putLoy(L=>delete L.bonus[id]).then(r=>r&&toast('Bonus removed',()=>putLoy(L=>L.bonus[id]=v)))};
 A.cOpen=el=>{CDET=el.dataset.id;$('#cdet').innerHTML=custDetail();if(odSheet.open)odSheet.hide();cdSheet.show()};
 A.cClose=()=>cdSheet.hide();
 A.rRange=el=>{RANGE=+el.dataset.v;renderAdmin()};
 A.csv=()=>{const from=sinceDays(RANGE),rows=[['order','date','customer','channel','fulfillment','items','subtotal','tax','fees','total','status']].concat(S.orders.filter(o=>o.created>=from).map(o=>[o.id,new Date(o.created).toISOString(),custName(o),o.channel,o.method,o.items.reduce((a,x)=>a+x.qty,0),o.sub,o.tax,r2(o.fee+o.tip),o.total,o.status]));const txt=rows.map(r=>r.map(v=>/[,"]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n');navigator.clipboard.writeText(txt).then(()=>toast('Copied '+(rows.length-1)+' orders as CSV')).catch(()=>toast('Your browser blocked copying here'))};
-A.resetDemo=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=seed();save();CONFIRM='';CO=null;toast('Demo data reset');refresh()};
+A.resetDemo=()=>{CONFIRM='';CO=null;act('/api/admin/reset',{},'POST','Demo data reset')};
+A.adminOut=async()=>{await api('/api/admin/logout',{}).catch(()=>{});S.atok='';save();try{await load()}catch(e){}refresh()};
 function adminSubmit(f){
   const v=n=>f.elements[n]?f.elements[n].value.trim():'',num=n=>+v(n);
-  if(f.id==='fDeal'){if(v('end')<v('start')){toast('End date must be after the start date');return}const d={id:'d'+now(),name:v('name'),target:v('target'),type:v('type'),val:Math.max(.5,num('val')),start:v('start'),end:v('end'),active:true,banner:f.elements.banner.checked};if(d.type==='pct')d.val=Math.min(90,d.val);if(d.banner)S.deals.forEach(x=>x.banner=false);S.deals.unshift(d);toast(dealStatus(d)==='Live'?'“'+d.name+'” is live now':'“'+d.name+'” is scheduled')}
-  else if(f.id==='fLoy'){const L=S.loyalty;['earn','redeemPts','redeemVal','minRedeem','maxPct','welcome'].forEach(k=>{const n=num(k);if(!isNaN(n)&&n>=0)L[k]=n});L.redeemPts=Math.max(1,L.redeemPts);L.maxPct=Math.min(100,Math.max(1,L.maxPct));toast('Rewards rules saved')}
-  else if(f.id==='fTier'){const T=[...S.loyalty.tiers].sort((a,b)=>a.min-b.min);T.forEach((t,i)=>{t.name=v('n'+i)||t.name;t.min=i?Math.max(1,num('m'+i)):0;t.mult=Math.max(1,num('x'+i)||1)});S.loyalty.tiers=T;toast('Tiers saved')}
-  else if(f.id==='fBonus'){S.loyalty.bonus[v('id')]=Math.max(1,Math.round(num('pts')));toast('Bonus points added')}
-  else if(f.id==='fAdj'){const c=cust(CDET),d=Math.round(num('d'));if(!d)return;c.points=Math.max(0,c.points+d);if(d>0)c.lifetime+=d;S.log.unshift({cust:c.id,t:now(),d,note:v('why')});toast('Points updated for '+c.name)}
-  else if(f.id==='fSet'){const ST=S.settings;ST.name=v('name')||ST.name;ST.phone=v('phone');ST.address=v('address');ST.open=Math.min(23,Math.max(0,num('open')));ST.close=Math.min(24,Math.max(ST.open+1,num('close')));ST.tax=Math.max(0,num('tax'));ST.pickupMins=Math.max(5,num('pickupMins'));ST.curbside=f.elements.curbside.checked;
+  if(f.id==='fAdm'){api('/api/admin/login',{email:v('email'),pw:v('pw')}).then(async r=>{S.atok=r.token;save();await load();refresh()},e=>$('#admErr').textContent=e.message);return}
+  if(f.id==='fDeal'){if(v('end')<v('start')){toast('End date must be after the start date');return}act('/api/admin/deals',{name:v('name'),target:v('target'),type:v('type'),val:Math.max(.5,num('val')),start:v('start'),end:v('end'),banner:f.elements.banner.checked},'POST',d=>dealStatus(d)==='Live'?'“'+d.name+'” is live now':'“'+d.name+'” is scheduled')}
+  else if(f.id==='fLoy')putLoy(L=>{['earn','redeemPts','redeemVal','minRedeem','maxPct','welcome'].forEach(k=>{const n=num(k);if(!isNaN(n)&&n>=0)L[k]=n});L.redeemPts=Math.max(1,L.redeemPts);L.maxPct=Math.min(100,Math.max(1,L.maxPct))},'Rewards rules saved');
+  else if(f.id==='fTier')putLoy(L=>{const T=[...L.tiers].sort((a,b)=>a.min-b.min);T.forEach((t,i)=>{t.name=v('n'+i)||t.name;t.min=i?Math.max(1,num('m'+i)):0;t.mult=Math.max(1,num('x'+i)||1)});L.tiers=T},'Tiers saved');
+  else if(f.id==='fBonus')putLoy(L=>L.bonus[v('id')]=Math.max(1,Math.round(num('pts'))),'Bonus points added');
+  else if(f.id==='fAdj'){const c=cust(CDET),d=Math.round(num('d'));if(!d)return;act('/api/admin/customers/'+encodeURIComponent(c.id)+'/points',{d,why:v('why')},'POST','Points updated for '+c.name)}
+  else if(f.id==='fSet'){const ST=structuredClone(S.settings);ST.name=v('name')||ST.name;ST.phone=v('phone');ST.address=v('address');ST.open=Math.min(23,Math.max(0,num('open')));ST.close=Math.min(24,Math.max(ST.open+1,num('close')));ST.tax=Math.max(0,num('tax'));ST.pickupMins=Math.max(5,num('pickupMins'));ST.curbside=f.elements.curbside.checked;
     ST.delivery={on:f.elements.dOn.checked,zips:v('zips').split(/[\s,]+/).filter(z=>/^\d{5}$/.test(z)),fee:num('dFee'),free:num('dFree'),min:num('dMin')};
-    ST.shipping={on:f.elements.sOn.checked,states:v('states').toUpperCase().split(/[\s,]+/).filter(s=>/^[A-Z]{2}$/.test(s)),fee:num('sFee'),free:num('sFree')};toast('Settings saved')}
-  save();refresh();
+    ST.shipping={on:f.elements.sOn.checked,states:v('states').toUpperCase().split(/[\s,]+/).filter(s=>/^[A-Z]{2}$/.test(s)),fee:num('sFee'),free:num('sFree')};act('/api/admin/settings',ST,'PUT','Settings saved')}
 }
 
 A.pImgDel=()=>{readEditor();delete EDIT.img;openModal(editorHtml(),860)};

@@ -20,6 +20,7 @@ function keepFocus(id,fn){const el=document.getElementById(id),pos=el&&el.select
 /* ---------- routing ---------- */
 let lastPage='';
 function route(){
+  if(!S.settings)return;/* still waiting for the server */
   const h=(location.hash.slice(1)||'home');
   const prevView=VIEW;
   if(h==='app')VIEW='app';else if(h.startsWith('admin'))VIEW='admin';else VIEW='store';
@@ -36,7 +37,7 @@ function route(){
   }else if(VIEW==='app')renderApp();
   else{const sec=h==='admin'?'dashboard':h.slice(6);AD=SECS.find(s=>s[0]===sec)?sec:'dashboard';if(odSheet.open)odSheet.hide();if(cdSheet.open)cdSheet.hide();renderAdmin()}
   if(h!==lastPage||prevView!==VIEW)window.scrollTo(0,0);
-  lastPage=h;$('#sugg').hidden=true;
+  lastPage=h;$('#sugg').hidden=true;if(JUST&&h!=='order-'+JUST.slice(1))JUST=null;
   if(VIEW!=='admin'&&!S.ageOk)ageGate();
 }
 function ageGate(){
@@ -87,7 +88,7 @@ document.addEventListener('change',e=>{
   if(id==='aPts'){ACO.usePts=t.checked;renderSheet();return}
   if(id==='icat'){ICAT=t.value;renderAdmin();return}
   if(id==='ilow'){ILOW=t.checked;renderAdmin();return}
-  if(d.inv){const p=prod(d.id),k=d.inv;const v=k==='price'?Math.max(0,r2(+t.value||0)):Math.max(0,Math.round(+t.value||0));if(k==='stock'&&v!==p.stock)S.feed.unshift({t:now(),txt:'Stock count: '+p.brand+' '+p.name+' set to '+v});p[k]=v;save();refresh();return}
+  if(d.inv){const k=d.inv,v=k==='price'?Math.max(0,r2(+t.value||0)):Math.max(0,Math.round(+t.value||0));act('/api/admin/products/'+d.id,{[k]:v},'PATCH');return}
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -98,12 +99,11 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='q'){e.preventDefault();A.searchAll()}
 });
 window.addEventListener('hashchange',route);
-window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{const n=JSON.parse(e.newValue);if(n&&n.v===3){S=n;refresh()}}catch(_){}});
 
-/* ---------- live POS feed: an in-store sale every ~20 s ---------- */
-function liveTick(){
-  const ps=S.products.filter(p=>p.stock>2);if(ps.length){const p=ps[Math.floor(Math.random()*ps.length)];p.stock--;S.feed.unshift({t:now(),txt:'In-store sale: 1 × '+p.brand+' '+p.name});S.feed=S.feed.slice(0,40)}
-  S.synced=now();save();
+/* ---------- live updates: poll the server (orders, stock, POS feed) ---------- */
+async function poll(){
+  if(document.hidden)return;
+  try{await load()}catch(e){return}
   const a=document.activeElement,typing=a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName);
   if(!typing&&$('#modal').hidden){
     if(VIEW==='store'){if(PAGE.startsWith('shop'))renderGrid();else if(PAGE!=='checkout')renderPage();renderHeader()}
@@ -111,7 +111,9 @@ function liveTick(){
     else if(!['settings','rewards','deals'].includes(AD))renderAdmin();
   }
 }
-setInterval(liveTick,20000);
+setInterval(poll,5000);
 setInterval(()=>{const s=ago(S.synced);$$('[data-sync]').forEach(e=>e.textContent=s);const d=new Date();$('#sbTime').textContent=d.getHours()%12||12;$('#sbTime').textContent+=':'+pad(d.getMinutes())},1000);
 
-route();
+(function boot(){
+  load().then(route,e=>{$('#spage').innerHTML=`<div class="wrap empty" style="padding-block:80px"><h2>Can’t reach the store server</h2><p>${esc(e.message)}</p><p class="muted">Retrying…</p></div>`;setTimeout(boot,3000)});
+})();

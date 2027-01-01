@@ -4,7 +4,7 @@ const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'
 const TABI={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',shop:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',orders:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',rewards:'<circle cx="12" cy="9" r="6"/><path d="M8.5 14l-1.5 7 5-3 5 3-1.5-7"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
 
 function mini(p){const d=dealFor(p),bn=S.loyalty.bonus[p.id];return `<div class="mini"><button style="all:unset;cursor:pointer;display:grid;gap:4px" data-act="aProd" data-id="${p.id}"><div class="ph">${bottle(p,p.shape==='can'?96:118)}</div>${d?`<span class="tag" style="position:absolute;top:8px;left:8px">${dealTxt(d)}</span>`:bn?`<span class="tag gold" style="position:absolute;top:8px;left:8px">+${bn} pts</span>`:''}<span class="tiny muted" style="font-weight:700">${esc(p.brand)}</span><b>${esc(p.name)}</b><span><b style="font-size:15px">${money(unit(p))}</b> ${d?`<s class="muted">${money(p.price)}</s>`:''}</span><span class="stk ${stockCls(p)}" style="font-size:11px">${stockTxt(p)}</span></button><button class="madd" data-act="aAdd" data-id="${p.id}" ${p.stock<=inCart(p.id)?'disabled':''} aria-label="Add ${esc(p.name)}">${inCart(p.id)?inCart(p.id):'+'}</button></div>`}
-function signInCard(why){return `<div class="ocard" style="text-align:center;padding:22px"><div style="color:var(--accTxt);display:grid;place-items:center">${ICON.star}</div><h3 style="font-size:20px;margin:8px 0">${why}</h3><p class="muted sm" style="margin:0 0 14px">Sign in with a demo account (password: demo)</p><div style="display:grid;gap:8px">${S.customers.slice(0,4).map(c=>`<button class="btn ghost" data-act="aLogin" data-id="${c.id}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
+function signInCard(why){return `<div class="ocard" style="text-align:center;padding:22px"><div style="color:var(--accTxt);display:grid;place-items:center">${ICON.star}</div><h3 style="font-size:20px;margin:8px 0">${why}</h3><p class="muted sm" style="margin:0 0 14px">Sign in with a demo account (password: demo)</p><div style="display:grid;gap:8px">${S.demo.map(c=>`<button class="btn ghost" data-act="aLogin" data-email="${esc(c.email)}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
 
 function renderApp(){
   if(!$('#aview'))return;
@@ -113,17 +113,15 @@ A.aSlot=el=>{ACO.slot=el.dataset.v;renderSheet()};
 A.aPay=el=>{ACO.pay=el.value;renderSheet()};
 A.aOrder=el=>openSheet({t:'order',id:el.dataset.id});
 A.aClose=()=>closeSheet();
-A.aLogin=el=>{signIn(cust(el.dataset.id));if(ASH&&ASH.t==='co')renderSheet()};
-A.aPref=el=>{const c=me();const k=el.dataset.v;c[k]=k==='nText'?c[k]===false:!c[k];save();renderApp()};
-A.aPlace=()=>{
+A.aLogin=async el=>{await signIn(el.dataset.email,'demo');if(ASH&&ASH.t==='co')renderSheet()};
+A.aPref=el=>{const c=me(),k=el.dataset.v;act('/api/me',{[k]:k==='nText'?c[k]===false:!c[k]},'PATCH')};
+A.aPlace=async()=>{
   const c=me(),ST=S.settings,m=ACO.method;
   if(m==='delivery'&&!ST.delivery.zips.includes(ACO.zip)){ACO.err='Your saved address is outside our delivery area. Choose pickup or shipping.';return renderSheet()}
   if(m==='delivery'&&quote({lines:S.cart,method:m,cid:c.id}).sub<ST.delivery.min){ACO.err='Delivery needs at least '+money(ST.delivery.min)+' in items.';return renderSheet()}
   if(m==='shipping'&&!ST.shipping.states.some(s=>new RegExp('\\b'+s+'\\b').test(ACO.addr))){ACO.err='We can’t ship to your saved address’s state.';return renderSheet()}
   ACO.busy=true;renderSheet();
-  setTimeout(()=>{
-    const r=placeOrder({method:m,slot:m==='shipping'?'Ships in 1–2 business days':ACO.slot,curbside:false,addr:ACO.addr,zip:ACO.zip,usePts:ACO.usePts,tip:m==='delivery'?15:0,guest:null,channel:'app',card:ACO.pay==='card'?c.card:'Apple Pay'});
-    if(r.err){ACO.busy=false;ACO.err=r.err;return renderSheet()}
-    ACO=null;ASH={t:'order',id:r.order.id,fresh:true};renderSheet(true);refresh();
-  },800);
+  const r=await sendOrder({lines:S.cart,method:m,slot:ACO.slot,addr:ACO.addr,zip:ACO.zip,state:ST.shipping.states.find(s=>new RegExp('\\b'+s+'\\b').test(ACO.addr))||'',usePts:ACO.usePts,tip:m==='delivery'?15:0,channel:'app',card:ACO.pay==='card'?(c.card||'4242'):'Apple Pay'});
+  if(r.err){ACO.busy=false;ACO.err=r.err;return renderSheet()}
+  ACO=null;ASH={t:'order',id:r.order.id,fresh:true};renderSheet(true);refresh();
 };

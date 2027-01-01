@@ -194,7 +194,7 @@ function checkoutPage(){
         <p class="sm muted" style="margin:0">Ships in 1 to 2 business days. An adult 21+ must sign with ID. We only ship where the law allows.</p>`:''}
       </div></div>
     <div class="cobox"><h2><span class="n">2</span>Your details</h2>
-      ${c?`<p class="sm" style="margin:-6px 0 14px">Signed in as <b>${esc(c.name)}</b> · ${tierOf(c).name} member · <button class="link" data-act="signOut">Not you?</button></p>`:`<div class="redeem" style="margin-bottom:14px">${ICON.star}<span style="flex:1"><b>Sign in to earn ${quote({lines:S.cart,method:m,usePts:false,cid:'c1',tip:0}).earn} points</b> on this order, or continue as a guest.</span><button class="btn s" data-act="signInModal">Sign in</button></div>`}
+      ${c?`<p class="sm" style="margin:-6px 0 14px">Signed in as <b>${esc(c.name)}</b> · ${esc(tierOf(c).name)} member · <button class="link" data-act="signOut">Not you?</button></p>`:`<div class="redeem" style="margin-bottom:14px">${ICON.star}<span style="flex:1"><b>Sign in to earn ${quote({lines:S.cart,method:m,usePts:false,cid:null,tip:0}).earn} points</b> on this order, or continue as a guest.</span><button class="btn s" data-act="signInModal">Sign in</button></div>`}
       <div class="fg"><label class="f">Full name<input id="coName" value="${esc(CO.name)}" autocomplete="name"></label><label class="f">Mobile phone<input id="coPhone" value="${esc(CO.phone)}" inputmode="tel" autocomplete="tel" placeholder="(561) 555-0100"></label><label class="f">Email for receipt<input id="coEmail" type="email" value="${esc(CO.email)}" autocomplete="email"></label><label class="f">Date of birth<input id="coDob" type="date" value="${esc(CO.dob)}" max="${today()}"></label></div>
       ${er('details')}<p class="sm muted" style="margin:10px 0 0">You must be 21 or older. Bring a valid photo ID that matches this name.</p></div>
     <div class="cobox"><h2><span class="n">3</span>Payment</h2>
@@ -215,7 +215,7 @@ function checkoutPage(){
     <div class="sum" style="margin-top:12px"><div><span>Subtotal</span><span>${money(q.sub)}</span></div>${q.saved?`<div class="g"><span>Deal savings (included)</span><span>${money(q.saved)}</span></div>`:''}${q.pv?`<div class="g"><span>Points (${q.used.toLocaleString()})</span><span>−${money(q.pv)}</span></div>`:''}
     <div><span>${m==='pickup'?'Pickup':m==='delivery'?'Delivery':'Shipping'}</span><span>${q.fee?money(q.fee):'Free'}</span></div>${q.tip?`<div><span>Driver tip</span><span>${money(q.tip)}</span></div>`:''}<div><span>Sales tax (${ST.tax}%)</span><span>${money(q.tax)}</span></div>
     <div class="tot"><span>Total</span><span>${money(q.total)}</span></div></div>
-    <div class="redeem" style="margin-top:14px;background:var(--paper)">${ICON.star}<span>${c?`You'll earn <b>${q.earn} points</b>${q.mult>1?` (${q.mult}× ${tierOf(c).name} rate)`:''} when this order is complete.`:`Members earn <b>${quote({lines:S.cart,method:m,usePts:false,cid:'c1',tip:0}).earn} points</b> on this order.`}</span></div>
+    <div class="redeem" style="margin-top:14px;background:var(--paper)">${ICON.star}<span>${c?`You'll earn <b>${q.earn} points</b>${q.mult>1?` (${q.mult}× ${esc(tierOf(c).name)} rate)`:''} when this order is complete.`:`Members earn <b>${quote({lines:S.cart,method:m,usePts:false,cid:null,tip:0}).earn} points</b> on this order.`}</span></div>
   </div></aside></div></div>`;
 }
 function readCO(){
@@ -231,7 +231,7 @@ A.coTip=el=>{readCO();CO.tip=+el.dataset.v;renderPage()};
 A.coPay=el=>{readCO();CO.pay=el.value;renderPage()};
 A.quickPay=el=>{readCO();submitOrder(el.dataset.v)};
 A.placeOrder=()=>{readCO();submitOrder('card')};
-function submitOrder(via){
+async function submitOrder(via){
   const c=me(),ST=S.settings,m=CO.method,e={};
   const q=quote({lines:S.cart,method:m,usePts:CO.usePts,cid:c&&c.id,tip:CO.tip});
   if(m==='delivery'){if(CO.addr.length<6)e.addr='Enter your street address.';else if(!ST.delivery.zips.includes(CO.zip))e.addr='Enter a ZIP code we deliver to: '+ST.delivery.zips.join(', ')+'.';else if(q.sub<ST.delivery.min)e.addr='Delivery needs at least '+money(ST.delivery.min)+' in items.'}
@@ -247,21 +247,16 @@ function submitOrder(via){
   CO.err=e;
   if(Object.keys(e).length){renderPage();const f=$('.err');if(f)f.scrollIntoView({block:'center',behavior:'smooth'});return}
   CO.busy=true;renderPage();
-  setTimeout(()=>{
-    if(c&&!c.dob)c.dob=CO.dob;
-    const r=placeOrder({method:m,slot:m==='shipping'?'Ships in 1–2 business days':CO.slot,curbside:m==='pickup'&&CO.curbside,addr:m==='shipping'?CO.addr+', '+CO.state+' '+CO.zip:m==='delivery'?CO.addr+' '+CO.zip:'',zip:CO.zip,usePts:CO.usePts,tip:m==='delivery'?CO.tip:0,guest:{name:CO.name,email:CO.email,phone:CO.phone},channel:'web',card:via==='card'?last4:via});
-    CO.busy=false;
-    if(r.err){CO.err={pay:r.err};renderPage();return}
-    r.order.just=true;CO=null;location.hash='order-'+r.order.id.slice(1);refresh();
-  },900);
+  const r=await sendOrder({lines:S.cart,method:m,slot:CO.slot,curbside:m==='pickup'&&CO.curbside,addr:m==='shipping'?CO.addr+', '+CO.state+' '+CO.zip:m==='delivery'?CO.addr+' '+CO.zip:'',zip:CO.zip,state:CO.state,usePts:CO.usePts,tip:m==='delivery'?CO.tip:0,guest:c?null:{name:CO.name,email:CO.email,phone:CO.phone},dob:CO.dob,channel:'web',card:via==='card'?last4:via});
+  if(r.err){CO.busy=false;CO.err={pay:r.err};renderPage();return}
+  CO=null;location.hash='order-'+r.order.id.slice(1);refresh();
 }
 
 /* ---------- order tracking ---------- */
 function orderPage(num){
   const o=S.orders.find(x=>x.id==='#'+num);
   if(!o)return `<div class="wrap empty" style="padding-block:80px"><h2>We couldn't find that order</h2><a class="btn" href="#account">My orders</a></div>`;
-  const fl=FLOW[o.method],i=o.status==='Cancelled'?-1:fl.indexOf(o.status),c=o.cust?cust(o.cust):null,ST=S.settings,just=o.just;
-  if(just){delete o.just;save()}
+  const fl=FLOW[o.method],i=o.status==='Cancelled'?-1:fl.indexOf(o.status),c=o.cust?cust(o.cust):null,ST=S.settings,just=JUST===o.id;
   const when=s=>{const h=o.history.find(x=>x.s===s);return h?clock(h.t):''};
   const blurb={'New':'We\'ve got your order and payment.','Preparing':'A team member is picking your bottles from the shelf.','Ready for pickup':o.curbside?'Park in a curbside spot and tap “I’m here”.':'Come to the pickup counter with your ID.','Out for delivery':'Your driver is on the way. Have your ID ready.','Shipped':'On its way. An adult must sign with ID.','Completed':o.method==='pickup'?'Picked up. Enjoy!':'Delivered. Enjoy!'};
   return `<div class="wrap" style="max-width:980px;padding-block:30px 60px">
@@ -279,15 +274,15 @@ function orderPage(num){
       </div></div>
     <div class="row" style="margin-top:10px"><a class="btn ghost" href="#shop">Keep shopping</a>${c?'<a class="btn ghost" href="#account">All my orders</a>':''}</div></div>`;
 }
-A.here=el=>{const o=S.orders.find(x=>x.id===el.dataset.id);if(o){o.arrived=true;S.feed.unshift({t:now(),txt:'Curbside: customer arrived for '+o.id});save();toast('Thanks! We’re bringing it out now.')}};
+A.here=el=>act('/api/orders/'+el.dataset.id.slice(1)+'/here',{key:S.keys[el.dataset.id]||null},'POST','Thanks! We’re bringing it out now.');
 
 /* ---------- account ---------- */
 function authForms(mode){
   return `<div style="display:grid;gap:14px">
     <div class="seg" style="grid-template-columns:1fr 1fr"><button class="${mode!=='up'?'on':''}" data-act="authTab" data-v="in" style="min-height:48px">Sign in</button><button class="${mode==='up'?'on':''}" data-act="authTab" data-v="up" style="min-height:48px">Create account</button></div>
-    ${mode==='up'?`<form id="fUp" style="display:grid;gap:12px"><label class="f">Full name<input name="name" required autocomplete="name"></label><label class="f">Email<input name="email" type="email" required autocomplete="email"></label><label class="f">Mobile phone<input name="phone" inputmode="tel" required></label><label class="f">Date of birth<input name="dob" type="date" required max="${today()}"></label><label class="f">Password<input name="pw" type="password" required minlength="4" autocomplete="new-password"></label><p class="err" id="authErr"></p><button class="btn gold block">Create account and get ${S.loyalty.welcome} points</button></form>`
+    ${mode==='up'?`<form id="fUp" style="display:grid;gap:12px"><label class="f">Full name<input name="name" required autocomplete="name"></label><label class="f">Email<input name="email" type="email" required autocomplete="email"></label><label class="f">Mobile phone<input name="phone" inputmode="tel" required></label><label class="f">Date of birth<input name="dob" type="date" required max="${today()}"></label><label class="f">Password<input name="pw" type="password" required minlength="8" autocomplete="new-password"></label><p class="err" id="authErr"></p><button class="btn gold block">Create account and get ${S.loyalty.welcome} points</button></form>`
     :`<form id="fIn" style="display:grid;gap:12px"><label class="f">Email<input name="email" type="email" required autocomplete="email" placeholder="maria@example.com"></label><label class="f">Password<input name="pw" type="password" required autocomplete="current-password" placeholder="demo"></label><p class="err" id="authErr"></p><button class="btn block">Sign in</button></form>
-    <div style="border-top:1px solid var(--line);padding-top:14px"><b class="sm">Demo accounts</b> <span class="tiny muted">(password: demo)</span><div class="row" style="margin-top:8px;gap:8px">${S.customers.slice(0,4).map(c=>`<button class="chip" data-act="demoLogin" data-id="${c.id}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
+    <div style="border-top:1px solid var(--line);padding-top:14px"><b class="sm">Demo accounts</b> <span class="tiny muted">(password: demo)</span><div class="row" style="margin-top:8px;gap:8px">${S.demo.map(c=>`<button class="chip" data-act="demoLogin" data-email="${esc(c.email)}">${esc(c.name)} · ${c.points} pts</button>`).join('')}</div></div>`}
   </div>`;
 }
 function accountPage(){
@@ -307,16 +302,16 @@ function accountPage(){
 let AUTH='in';
 A.authTab=el=>{AUTH=el.dataset.v;if(!$('#modal').hidden)openModal(`<div class="row between" style="margin-bottom:14px"><h2 style="font-size:24px">${AUTH==='up'?'Join Store Rewards':'Welcome back'}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${authForms(AUTH)}`);else renderPage()};
 A.signInModal=el=>{AUTH=el&&el.dataset.v==='up'?'up':'in';openModal(`<div class="row between" style="margin-bottom:14px"><h2 style="font-size:24px">${AUTH==='up'?'Join Store Rewards':'Welcome back'}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${authForms(AUTH)}`)};
-A.demoLogin=el=>signIn(cust(el.dataset.id));
-A.signOut=()=>{S.session=null;CO=null;save();toast('Signed out');refresh()};
+A.demoLogin=el=>signIn(el.dataset.email,'demo');
+A.signOut=async()=>{await api('/api/logout',{}).catch(()=>{});S.tok='';CO=null;save();try{await load()}catch(e){}toast('Signed out');refresh()};
 A.goOrder=el=>location.hash='order-'+el.dataset.id;
-function signIn(c){S.session=c.id;if(CO){CO.name='';CO.email='';CO.phone='';CO.addr='';CO.dob=''}save();closeModal();toast('Signed in as '+c.name);refresh()}
+async function useToken(t){S.tok=t;if(CO){CO.name='';CO.email='';CO.phone='';CO.addr='';CO.dob='';CO.pay='saved'}save();await load();closeModal();toast('Signed in as '+me().name);refresh()}
+async function signIn(email,pw){try{await useToken((await api('/api/login',{email,pw})).token)}catch(e){const err=$('#authErr');if(err)err.textContent=e.message;else toast(e.message)}}
 function authSubmit(f){
   const v=n=>(f.elements[n]?f.elements[n].value.trim():''),err=$('#authErr');
-  if(f.id==='fIn'){const c=S.customers.find(x=>x.email.toLowerCase()===v('email').toLowerCase());if(!c||c.pw!==v('pw')){err.textContent='That email and password don’t match. Demo password is “demo”.';return}signIn(c)}
-  else{if(S.customers.find(x=>x.email.toLowerCase()===v('email').toLowerCase())){err.textContent='An account with that email already exists.';return}if(ageOf(v('dob'))<21){err.textContent='You must be 21 or older to create an account.';return}
-    const c={id:'c'+now(),name:v('name'),email:v('email'),phone:v('phone'),dob:v('dob'),pw:v('pw'),addr:'',points:S.loyalty.welcome,lifetime:S.loyalty.welcome,joined:now(),card:''};
-    S.customers.push(c);S.log.unshift({cust:c.id,t:now(),d:c.points,note:'Welcome bonus'});S.feed.unshift({t:now(),txt:'New rewards member: '+c.name});signIn(c)}
+  if(f.id==='fIn')signIn(v('email'),v('pw'));
+  else{if(ageOf(v('dob'))<21){err.textContent='You must be 21 or older to create an account.';return}
+    api('/api/signup',{name:v('name'),email:v('email'),phone:v('phone'),dob:v('dob'),pw:v('pw')}).then(r=>useToken(r.token),e=>err.textContent=e.message)}
 }
 
 /* ---------- page render ---------- */
