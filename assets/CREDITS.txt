@@ -1,0 +1,90 @@
+﻿PHOTO CREDITS
+
+These 12 bottle photos come from Wikimedia Commons. We changed each one: the background was removed and the photo was cropped, resized and saved as WebP.
+Our edited versions of the CC BY-SA photos are shared under the same licence as the original.
+The licence covers the photo only. Brand names and labels belong to the brands.
+
+Catena Malbec
+  File: assets/bottles/06.webp
+  Photo by: Lu5dwt1
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Foto_catena_malbec.jpg
+  Changes: background removed, cropped, resized
+
+Veuve Clicquot Yellow Label
+  File: assets/bottles/08.webp
+  Photo by: Oleg Yunakov
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Champagne_Veuve_Clicquot_Brut.jpg
+  Changes: background removed, cropped, resized
+
+Maker's Mark
+  File: assets/bottles/09.webp
+  Photo by: David (brokentaco, Flickr)
+  Licence: CC BY 2.0  https://creativecommons.org/licenses/by/2.0/
+  Source: https://commons.wikimedia.org/wiki/File:Maker's_Mark_Kentucky_Straight_Bourbon_Whisky_(52927666607).jpg
+  Changes: background removed, cropped, resized
+
+The Glenlivet 12
+  File: assets/bottles/10.webp
+  Photo by: ChickenFalls
+  Licence: CC BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:The_Glenlivet_-_12_yr_Single_Malt.JPG
+  Changes: background removed, cropped, resized
+
+Bulleit Rye
+  File: assets/bottles/11.webp
+  Photo by: David (brokentaco, Flickr)
+  Licence: CC BY 2.0  https://creativecommons.org/licenses/by/2.0/
+  Source: https://commons.wikimedia.org/wiki/File:Bulleit_95_Rye_Frontier_Whiskey_(52057370044).jpg
+  Changes: background removed, cropped, resized
+
+Jameson
+  File: assets/bottles/12.webp
+  Photo by: Datenralfi
+  Licence: CC BY-SA 3.0 DE  https://creativecommons.org/licenses/by-sa/3.0/de/
+  Source: https://commons.wikimedia.org/wiki/File:Jameson_Irish_Whiskey.JPG
+  Changes: background removed, cropped, resized
+
+Tito's
+  File: assets/bottles/15.webp
+  Photo by: Kenneth C. Zirkel
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Tito's_Vodka_bottle_1.75L_size.jpg
+  Changes: background removed, cropped, resized
+
+Grey Goose
+  File: assets/bottles/16.webp
+  Photo by: Indrajit Das
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Grey_Goose_Original_Vodka_01.tif
+  Changes: background removed, cropped, resized
+
+Casamigos Blanco
+  File: assets/bottles/18.webp
+  Photo by: Indrajit Das
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Casamigos_Blanco_Tequila_01.jpg
+  Changes: background removed, cropped, resized
+
+Hendrick's Gin
+  File: assets/bottles/26.webp
+  Photo by: H005
+  Licence: CC BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Hendrick's_Gin_1l.jpg
+  Changes: background removed, cropped, resized
+
+Disaronno
+  File: assets/bottles/28.webp
+  Photo by: AndreasArgirakis
+  Licence: CC BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Disaronno_Originale.jpg
+  Changes: background removed, cropped, resized
+
+Baileys Original
+  File: assets/bottles/29.webp
+  Photo by: Indrajit Das
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Baileys_Irish_Cream_Liqueur_01.jpg
+  Changes: background removed, cropped, resized
+

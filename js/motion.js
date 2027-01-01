@@ -60,3 +60,22 @@ function Sheet(panel,{axis='x',scrim,grab,onClosed}){
   panel.addEventListener('pointerup',end);panel.addEventListener('pointercancel',end);
   return api;
 }
+
+/* The bottle flies to the cart in a curve: x and y run on different easings. The cart itself has already changed, so nothing waits for this. */
+function flyToCart(from){
+  const box=from&&from.closest('.bay,.deal,.pdp'),pic=box&&box.querySelector('.niche>img,.niche>svg'),cart=$(VIEW==='app'?'#abarSlot':'#cartBtn');
+  if(!pic||RM.matches||!cart.animate)return()=>{};
+  const a=pic.getBoundingClientRect(),b=cart.getBoundingClientRect(),h=Math.min(a.height,150),w=a.width*h/a.height;
+  const x=document.createElement('div'),y=pic.cloneNode(true);
+  x.className='fly';x.setAttribute('aria-hidden','true');
+  x.style.cssText=`left:${a.left+(a.width-w)/2}px;top:${a.bottom-h}px;width:${w}px;height:${h}px`;x.append(y);
+  const dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+b.height/2-(a.bottom-h/2),t=400;
+  return()=>{
+    document.body.append(x);
+    x.animate([{transform:'none'},{transform:`translateX(${dx}px)`}],{duration:t,easing:'cubic-bezier(.4,0,.9,.6)',fill:'forwards'});
+    y.animate([{scale:1,opacity:1},{scale:.16,opacity:.3}],{duration:t,easing:'cubic-bezier(.6,0,.9,.5)',fill:'forwards'});
+    y.animate([{translate:'0 0'},{translate:`0 ${dy}px`}],{duration:t,easing:'cubic-bezier(.1,.6,.4,1)',fill:'forwards'}).onfinish=()=>{
+      x.remove();$('#cartN').animate([{transform:'translateY(5px)',opacity:.3},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,0,0,1)'});
+    };
+  };
+}
