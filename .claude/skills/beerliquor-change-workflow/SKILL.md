@@ -16,6 +16,8 @@ description: >-
 
 Stay **precise** and **token-efficient**: open the few files that own the change, not the whole repo, then run a **bounded** consistency pass. The app is small (about 2,800 lines) but has rules split across server and browser, and those are what break.
 
+This skill holds the store's own rules. How to code comes from the `agent-skills` plugin: load the skills for your step from the table in `CLAUDE.md`.
+
 ## How the app fits together
 
 | Layer | Where | Notes |
@@ -46,7 +48,7 @@ Pick the **minimal** set of rows that apply:
 
 ## Security check before writing code (required)
 
-Do this **before the first edit**, for every change, using the `security-audit` skill (Cloudflare, in `.claude/skills/security-audit/`) in **guidance mode** (no audit files, no full audit):
+Do this **before the first edit**, for every change, using the project's `security-audit` skill (Cloudflare) in **guidance mode** (no audit files, no full audit). Read [its SKILL.md](../security-audit/SKILL.md) by path, not by skill name, because a personal copy with the same name would load instead:
 
 1. Read [THREAT-MODEL.md](../../../THREAT-MODEL.md) and find the surfaces (S1–S4) and invariants (I1–I15, G1–G2) that the planned change touches.
 2. Open only the attack-class notes that fit, listed in `ATTACK-CLASSES.md`. Usually: `WEB-PROTOCOL-AND-AUTH.md` (sign-in, sessions, admin routes, CORS), `CLIENT-SIDE.md` (anything rendered with `innerHTML`), `DATA-ISOLATION-AND-LIFECYCLE.md` (who sees which orders, points, personal data), `RESOURCE-EXHAUSTION-AND-AVAILABILITY.md` (new lists, uploads, loops).
@@ -68,7 +70,7 @@ Answer **pass**, **fail** (with fix), or **N/A** (one-line reason) for each:
 
 ## After coding
 
-1. **Test:** add or update one test in `backend/test_app.py` for new server logic (money, stock, points, access or input checks). Then run:
+1. **Test:** new server logic (money, stock, points, access or input checks) needs a test in `backend/test_app.py`, written before the code and seen failing (`agent-skills:test-driven-development`). Then run:
    ```powershell
    cd backend; .venv\Scripts\python -m pytest -q
    ```
@@ -82,13 +84,15 @@ Answer **pass**, **fail** (with fix), or **N/A** (one-line reason) for each:
    ```bash
    OUT="$TEMP/bls-review"; node .claude/skills/security-audit/diff-review/build-packet.cjs --base HEAD --head WORKTREE --no-merge-base --out "$OUT/review-packet.md" --meta "$OUT/review-meta.json"
    ```
-   Then follow DIFF-REVIEW.md steps 2–3 (one read-only reviewer on the packet, then `diff-review/gate.cjs`). Fix every blocking finding. If the change adds a surface or invariant, update `THREAT-MODEL.md`.
-4. **README:** update the Files table, Settings table, "What is still simulated" or "Before going live" when the change affects them. Otherwise say **README: no change** in the reply.
+   Then follow DIFF-REVIEW.md steps 2–3 (review the packet yourself with read-only tools, or through the helper inside `/orchestrate`, then `diff-review/gate.cjs`). Do not pass `--fail-on never`, even while `THREAT-MODEL.md` has `(assumed)` marks. Fix every blocking finding, or get the user to accept it. If the change adds a surface or invariant, update `THREAT-MODEL.md`.
+4. **Code review:** review the diff with `agent-skills:code-review-and-quality`. Inside `/orchestrate`, the helpers do this.
+5. **README:** update the Files table, Settings table, "What is still simulated" or "Before going live" when the change affects them. Otherwise say **README: no change** in the reply.
 
 ## Handoff snippet (include in the reply)
 
 ```text
 Files read: [...]
+Skills: <agent-skills loaded>
 Security plan: <surfaces/invariants touched> · diff review: <clean | N findings fixed | not needed — why>
 Checklist: [1 server decides: pass|fail|N/A — note; 2 ...; 8 ...]
 Tests: <N passed> (new: <test name> | none — why)
@@ -99,6 +103,7 @@ README: <section updated | no change>
 ## Done criteria
 
 - A security plan was written before the first edit.
+- The `agent-skills` skills for each step were loaded.
 - Only the files for the affected area were opened.
 - All 8 checklist rows were answered, each N/A with a reason.
 - pytest passes, and new server logic has a test.
