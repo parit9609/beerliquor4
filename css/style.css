@@ -407,24 +407,26 @@ body:has(#drawer:not([hidden])) .toast{top:12px;bottom:auto}
 
 /* age check */
 /* age question: two closed doors. "Yes" swings them open onto the shop. */
-.gate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;overflow:hidden auto;outline:0;--focus:#F0D59A}
+.gate{position:fixed;inset:0 auto 0 0;width:100vw;z-index:70;display:grid;place-items:center;padding:16px 20px;overflow:hidden auto;outline:0;--focus:#F0D59A}
 html.in .gate:not(.open){display:none}html:not(.in){overflow:hidden}
-.door{position:absolute;inset:0 50% 0 0;background:#3A2114 url(../assets/shelf/door.webp) center/100% 100%;transform-origin:0 50%;box-shadow:inset -14px 0 22px -12px rgba(0,0,0,.75)}
-
-.door::before,.door::after{content:"";position:absolute;inset:clamp(14px,3vw,44px);border:2px solid #C79A4B;box-shadow:0 0 0 7px rgba(20,9,3,.35),inset 0 0 40px rgba(0,0,0,.35)}
-.door::after{inset:calc(clamp(14px,3vw,44px) + 9px);border:1px solid rgba(240,213,154,.45);box-shadow:none}
-.ageask{position:relative;width:min(430px,100%);padding:56px 28px 20px;text-align:center;color:var(--onDark);background:radial-gradient(90% 60% at 50% 22%,#5A3417,#2B170A 75%);border-radius:215px 215px 10px 10px;border:2px solid #C79A4B;box-shadow:inset 0 0 0 6px #2B170A,inset 0 0 0 7px rgba(240,213,154,.5),0 24px 50px rgba(0,0,0,.55)}
-.ageask>svg{display:block;width:210px;margin:0 auto 26px}.ageask h2{font-size:30px}.ageask p{max-width:19em;margin:10px auto 22px;color:var(--onDark)}
-.ageask .row{justify-content:center;gap:10px}.ageask .btn{flex:1;min-height:52px;padding-inline:10px}.ageask .ghost{--frame:var(--fBrass);color:var(--onDark)}
-.ageask .err{margin:16px auto 0;max-width:none;font-weight:600;color:#FFC9B5}.ageask .err:empty{display:none}
-.ageask .link{min-height:44px;margin-top:8px;padding:0 14px;color:var(--gold2)}
+/* pictures from shelf/door-3d-source.py, one per screen shape, mirrored for the right side. The dark edge is the gap between the doors. */
+.door{position:absolute;inset:0 50% 0 0;background:#2B170A url(../assets/shelf/door-desktop.webp) center/100% 100%;transform-origin:0 50%;box-shadow:inset -1px 0 #120802,inset -9px 0 10px -8px rgba(10,4,0,.8)}
+@media(max-aspect-ratio:11/10){.door{background-image:url(../assets/shelf/door-tablet.webp)}}@media(max-aspect-ratio:16/25){.door{background-image:url(../assets/shelf/door-phone.webp)}}
+html:not(.in){scrollbar-gutter:auto!important} /* no empty strip beside the doors */
+.ageask{position:relative;width:min(420px,100%);padding:52px 40px 20px;text-align:center;color:var(--onDark);background:radial-gradient(120% 70% at 50% 0,#3A2110,#24130A 70%);border-radius:3px;box-shadow:0 0 0 1px #C79A4B,0 30px 60px rgba(8,3,0,.6);display:flex;flex-direction:column;align-items:center}
+.ageask>svg{display:block;width:min(236px,80%);margin:0 0 40px}.ageask h2{font-size:30px}.ageask p{max-width:18em;margin:12px 0 32px;color:var(--onDark)}
+.ageask .row{flex-direction:column;align-items:stretch;gap:12px;width:100%}.ageask .btn{min-height:52px;padding-inline:10px}.ageask .ghost{--frame:var(--fBrass);color:var(--onDark)}
+.ageask .err{margin:16px 0 0;max-width:none;font-weight:600;color:#FFC9B5}.ageask .err:empty{display:none}
+.ageask .link{min-height:44px;margin-top:14px;padding:0 14px;color:var(--gold2)}
+@media(max-width:400px){.ageask{padding:40px 24px 14px}.ageask>svg{margin-bottom:30px}.ageask h2{font-size:27px}.ageask p{margin-bottom:26px}}
 .gate.open{pointer-events:none;overflow:hidden}
 .gate.open .ageask{opacity:0;transform:scale(.97);transition:opacity .2s ease-out,transform .2s ease-out}
 .door.r{transform:translateX(200%) scaleX(-1)}
 .gate.open .door{transform:translateX(-101%);transition:transform .85s .08s cubic-bezier(.6,0,.25,1)}.gate.open .door.r{transform:translateX(301%) scaleX(-1)}
 @media(-webkit-transform-3d){.door{transform:perspective(1800px) rotateY(0deg)}.door.r{transform:translateX(200%) scaleX(-1) perspective(1800px) rotateY(0deg)}.gate.open .door{transform:perspective(1800px) rotateY(92deg)}.gate.open .door.r{transform:translateX(200%) scaleX(-1) perspective(1800px) rotateY(92deg)}}
 @media(prefers-reduced-motion:reduce){.gate.open{opacity:0;transition:opacity .2s}.gate.open .ageask{transform:none;transition:none}.gate.open .door{transform:none;transition:none}.gate.open .door.r{transform:translateX(200%) scaleX(-1)}}
-@media(max-height:480px){.ageask{padding:18px 28px 6px;border-radius:60px 60px 10px 10px;width:min(520px,100%)}.ageask>svg{width:160px;margin-bottom:10px}.ageask h2{font-size:24px}.ageask p{max-width:none;margin:4px auto 12px}.ageask .err{margin-top:8px}.ageask .link{margin-top:0}}
+/* phones on their side */
+@media(max-height:480px){.ageask{width:min(520px,100%);padding:22px 28px 8px}.ageask>svg{width:170px;margin-bottom:14px}.ageask h2{font-size:24px}.ageask p{max-width:none;margin:4px 0 14px}.ageask .row{flex-direction:row}.ageask .btn{flex:1}.ageask .err{margin-top:8px}.ageask .link{margin-top:0}}
 #spage:empty{min-height:100vh}
 
 /* information pages */
