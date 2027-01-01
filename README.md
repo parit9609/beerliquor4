@@ -106,6 +106,9 @@ To turn on deploys, create a deploy hook on your host (Render, Railway, Coolify,
 | `frontend/js/admin.js` | Admin portal |
 | `frontend/js/main.js` | Routing, events, live updates (polls the API every 5 s) |
 | `frontend/js/bottle.js`, `motion.js`, `i18n.js` | Bottle drawings, animations, day/night mode and Spanish |
+| `frontend/js/pages.js`, `scroll.js`, `vendor/` | Store info pages (privacy, terms, returns), smooth scrolling (Lenis, self-hosted) |
+| `frontend/assets/` | Bottle photos, shelf images, fonts, icon (sources in `CREDITS.txt`) |
+| `LAWYER.md` | Open legal questions for the store's lawyer (not yet reviewed) |
 | `backend/app.py` | API routes, sign-in, input checks |
 | `backend/store.py` | Database, pricing, orders, points, demo data |
 | `backend/seed.json` | Demo catalog and customers |

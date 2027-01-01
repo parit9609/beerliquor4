@@ -98,6 +98,15 @@ def test_signup_rules(api):
     assert api.post('/api/login', json={'email': 'kim@example.com', 'pw': 'wrong-one'}).status_code == 401
 
 
+def test_customer_edits_own_details_but_not_points(api):
+    h = login(api)
+    before = api.get('/api/state', headers=h).json()['customers'][0]
+    r = api.patch('/api/me', headers=h, json={'name': 'Maria L', 'phone': '5615550100', 'addr': '1 Main St, FL 33463', 'points': 999999})
+    assert r.status_code == 200 and r.json()['name'] == 'Maria L' and r.json()['points'] == before['points']
+    assert api.patch('/api/me', headers=h, json={'name': ''}).status_code == 400
+    assert api.patch('/api/me', json={'name': 'Nobody'}).status_code == 401
+
+
 def test_serves_website_next_to_api(api):
     assert '<html' in api.get('/').text.lower()
     assert api.get('/js/core.js').status_code == 200

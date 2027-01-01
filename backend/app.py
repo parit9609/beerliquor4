@@ -176,6 +176,9 @@ def logout(authorization: Opt = Header(None)):
 class Prefs(BaseModel):
     nText: Optional[bool] = None
     nDeals: Optional[bool] = None
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
+    phone: Optional[str] = Field(None, max_length=30)
+    addr: Optional[str] = Field(None, max_length=200)
 
 
 @app.patch('/api/me')
@@ -289,7 +292,7 @@ def id_check(num: int, b: Check, x_admin_token: Opt = Header(None)):
         o = order_doc(con, num)
         if o['status'] in ('Completed', 'Cancelled'):
             raise Bad('This order is already finished.')
-        o['idChecked'] = b.checked
+        o['idChecked'], o['idAt'] = b.checked, now() if b.checked else None
         set_doc(con, 'orders', o)
         return o
 
