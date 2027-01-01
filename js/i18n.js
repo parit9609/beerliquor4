@@ -111,13 +111,48 @@ function walk(root){
 const i18nObs=new MutationObserver(ms=>{if(PREF.lang!=='es')return;for(const m of ms){if(m.type==='characterData')trText(m.target);else m.addedNodes.forEach(walk)}});
 i18nObs.observe(document.body,{childList:true,subtree:true,characterData:true});
 
+/* One shape, the sun at 0 and the moon at 1. Rays pull in, the disc grows, and a second circle bites into it. */
+const SKY='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path class="disc"/><path class="rays" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+let skyAt=PREF.mode==='dark'?0:1,skyRun=0;
+function skyDraw(p){
+  const e=p<.5?4*p*p*p:1-4*(1-p)**3,R=4.5+4.5*e,k=R*7/9,d=10-3.21*e,t=(-95+50*e)*Math.PI/180,c=Math.cos(t),s=Math.sin(t),f=Math.max(0,1-e*2);
+  let D=`M${12-R} 12a${R} ${R} 0 1 1 ${2*R} 0a${R} ${R} 0 1 1 ${-2*R} 0z`;
+  if(d<R+k){const a=(R*R-k*k+d*d)/(2*d),h=Math.sqrt(R*R-a*a);D=`M${12+a*c-h*s} ${12+a*s+h*c}A${R} ${R} 0 1 1 ${12+a*c+h*s} ${12+a*s-h*c}A${k} ${k} 0 0 0 ${12+a*c-h*s} ${12+a*s+h*c}z`}
+  $$('[data-act=toggleMode] .disc').forEach(n=>n.setAttribute('d',D));
+  $$('[data-act=toggleMode] .rays').forEach(n=>{n.setAttribute('transform',`rotate(${60*e} 12 12) translate(12 12) scale(${.5+.5*f}) translate(-12 -12)`);n.setAttribute('opacity',f)});
+}
+/* walks from wherever the shape is now, so turning back halfway is smooth */
+function skyTo(mode){
+  const to=mode==='dark'?0:1;let last=0;cancelAnimationFrame(skyRun);
+  if(RM.matches)skyAt=to;
+  const step=now=>{const d=last?(now-last)/500:0;last=now;skyAt=to?Math.min(1,skyAt+d):Math.max(0,skyAt-d);skyDraw(skyAt);if(skyAt!==to)skyRun=requestAnimationFrame(step)};
+  if(skyAt===to)skyDraw(to);else skyRun=requestAnimationFrame(step);
+}
 function applyPrefs(){
   const html=document.documentElement;html.dataset.mode=PREF.mode;html.lang=PREF.lang;
   /* one pair in the navbar, one in the strip above the app and admin */
-  $$('[data-act=toggleMode]').forEach(mb=>{mb.innerHTML=PREF.mode==='dark'?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';mb.setAttribute('aria-label',PREF.mode==='dark'?(PREF.lang==='es'?'Modo día':'Day mode'):(PREF.lang==='es'?'Modo noche':'Night mode'));mb.title=mb.getAttribute('aria-label')});
+  $$('[data-act=toggleMode]').forEach(mb=>{if(!mb.firstChild)mb.innerHTML=SKY;mb.setAttribute('aria-label',PREF.mode==='dark'?(PREF.lang==='es'?'Modo día':'Day mode'):(PREF.lang==='es'?'Modo noche':'Night mode'));mb.title=mb.getAttribute('aria-label')});
+  skyTo(PREF.mode);
   $$('[data-act=toggleLang]').forEach(lb=>{const es=PREF.lang==='es',nav=lb.classList.contains('hbtn');lb.lang=es?'en':'es';lb.textContent=nav?(es?'EN':'ES'):es?'English':'Español';lb.setAttribute('aria-label',(nav?lb.textContent+', ':'')+(es?'Switch to English':'Cambiar a español'))});
 }
-A.toggleMode=()=>{PREF.mode=PREF.mode==='dark'?'light':'dark';savePref();applyPrefs()};
+/* The new mode spreads over the page in a circle from the button. Pressed again halfway, the circle turns back. */
+let modeRun=null,modeAnim=null;
+A.toggleMode=el=>{
+  PREF.mode=PREF.mode==='dark'?'light':'dark';savePref();
+  if(modeRun){if(modeAnim){modeAnim.reverse();skyTo(PREF.mode)}return} // the icon turns back at once, the page when the circle closes
+  if(!document.startViewTransition||RM.matches){applyPrefs();return}
+  const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2,r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  // while the circle grows, browsers send every press to <html>, so look for presses on the button there
+  const again=e=>{if(e.target===document.documentElement&&e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom)A.toggleMode(el)};
+  document.addEventListener('click',again);
+  modeRun=document.startViewTransition(applyPrefs);
+  modeRun.ready.then(()=>{
+    if(document.documentElement.dataset.mode!==PREF.mode)applyPrefs(); // pressed again before the circle began
+    modeAnim=document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${r}px at ${x}px ${y}px)`]},{duration:500,easing:'cubic-bezier(.65,0,.35,1)',fill:'both',pseudoElement:'::view-transition-new(root)'});
+    modeAnim.onfinish=applyPrefs; // after turning back, the page underneath must match before the circle is removed
+  }).catch(()=>{});
+  modeRun.finished.finally(()=>{document.removeEventListener('click',again);modeRun=modeAnim=null;if(document.documentElement.dataset.mode!==PREF.mode)applyPrefs()});
+};
 A.toggleLang=()=>{
   PREF.lang=PREF.lang==='es'?'en':'es';savePref();applyPrefs();
   if(PREF.lang==='es')walk(document.body);

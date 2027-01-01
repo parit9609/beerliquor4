@@ -597,7 +597,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--paper)}td .link{font-
 :root[data-mode=dark] .toast{background:#FFF5E1;color:#2E1A05}
 :root[data-mode=dark] .st.Ended,:root[data-mode=dark] .st.Off{background:#3E2914;color:#F2D7A4}
 :root[data-mode=dark] .loycard{background:#251708}
-html{transition:background-color .3s}
+/* day and night: the circle is drawn in i18n.js, so the browser's own fade is off. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 img.bt{object-fit:contain;display:block;filter:drop-shadow(0 8px 8px rgba(20,40,50,.15))}
 
 /* sale shelf tag */
